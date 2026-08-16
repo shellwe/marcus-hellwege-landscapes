@@ -1,0 +1,25 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+
+# SQLite
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node / frontend (added in later phases)
+node_modules/
+dist/
+.vite/
+
+# Editor
+.vs/
+.vscode/
+.idea/
