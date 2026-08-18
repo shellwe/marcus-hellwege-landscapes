@@ -1,5 +1,6 @@
 using Landscaper.Api.Data;
 using Landscaper.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,6 +48,7 @@ public class PhotosController : ControllerBase
         return Ok(photo);
     }
     
+    [Authorize]
     [HttpPost]
     public async Task<ActionResult<Photo>> CreatePhoto(Photo photo)
     {
@@ -56,6 +58,7 @@ public class PhotosController : ControllerBase
         return CreatedAtAction(nameof(GetPhoto), new { photo.Id }, photo);
     }
     
+    [Authorize]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdatePhoto(int id, Photo photo)
     {
@@ -69,6 +72,7 @@ public class PhotosController : ControllerBase
         return NoContent();
     }
 
+    [Authorize]
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<Photo>> DeletePhoto(int id)
     {

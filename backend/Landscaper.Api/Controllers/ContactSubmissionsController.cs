@@ -1,5 +1,6 @@
 using Landscaper.Api.Data;
 using Landscaper.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ public class ContactSubmissionsController : ControllerBase
         _context = context;
     }
     
+    [Authorize]
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ContactSubmission>>> GetAllContactSubmissions()
     {
@@ -25,6 +27,7 @@ public class ContactSubmissionsController : ControllerBase
         return Ok(contactSubmissions);
     }
 
+    [Authorize]
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ContactSubmission>> GetContactSubmission(int id)
     {
@@ -46,6 +49,7 @@ public class ContactSubmissionsController : ControllerBase
         return CreatedAtAction(nameof(GetContactSubmission), new { contactSubmission.Id }, contactSubmission);
     }
     
+    [Authorize]
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<ContactSubmission>> DeleteContactSubmission(int id)
     {

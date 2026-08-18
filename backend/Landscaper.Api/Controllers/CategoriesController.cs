@@ -1,5 +1,6 @@
 using Landscaper.Api.Data;
 using Landscaper.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,6 +38,7 @@ public class CategoriesController : ControllerBase
         return Ok(category);
     }
     
+    [Authorize]    
     [HttpPost]
     public async Task<ActionResult<Category>> CreateCategory(Category category)
     {
@@ -46,6 +48,7 @@ public class CategoriesController : ControllerBase
         return CreatedAtAction(nameof(GetCategory), new { category.Id }, category);
     }
     
+    [Authorize]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateCategory(int id, Category category)
     {
@@ -63,6 +66,7 @@ public class CategoriesController : ControllerBase
         return NoContent();
     }
 
+    [Authorize]
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<Category>> DeleteCategory(int id)
     {

@@ -97,6 +97,8 @@ On photo upload:
 - Shared page template component: hero (title + background image), paragraph, "Contact Us" button (smooth-scrolls to footer), category-driven nav
 - Home: featured photos grid
 - Category page: thumbnail grid → click opens lightbox with full-size image
+  - Lightbox: forward/back buttons (left/right side) to navigate to the next/previous photo without closing
+  - Accessibility: thumbnails are keyboard-tabbable; activating one (Enter/Space) opens the fullscreen lightbox the same as a click
 - Footer (every page): contact form (with Turnstile) + address + phone
 - Reliability: per-image `onError` retry (couple attempts before giving up gracefully); if the initial categories/photos fetch fails entirely, render a hardcoded fallback home page (locally bundled images, no live menu) + the always-present contact section
 
@@ -110,6 +112,7 @@ On photo upload:
 ## Auth & secrets
 
 - Single admin user, JWT-based auth, no multi-user Identity system needed
+- Login form is password-only — no username field, since there's only ever one admin
 - Password stored as a bcrypt hash in the server-only `.env` file, never plaintext, never in git
 - `.env`, the SQLite DB file, and backups all live **outside** the git-managed repo directory on the droplet (see layout below) so `git pull` can never touch them
 
