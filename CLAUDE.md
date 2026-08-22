@@ -52,6 +52,7 @@ Photo
   Id
   CategoryId (FK)
   StorageBaseName      -- e.g. "patio-004"
+  SequenceNumber        -- per-category int, next = MAX(existing SequenceNumber for category) + 1; never reused after a delete
   ThumbnailUrl
   FullUrl
   AltText
@@ -80,13 +81,14 @@ Notes:
 ## Image upload pipeline
 
 On photo upload:
-1. Browser sends the raw original file to the API (never directly to R2).
-2. API determines the next sequence number for that category: `MAX(existing sequence for this category) + 1`.
-3. Generates two WebP files via ImageSharp:
-   - Thumbnail (~500px wide, quality ~70-75) → `{category-slug}-{seq:000}-thumb.webp`
-   - Full size (~1800px wide, quality ~80) → `{category-slug}-{seq:000}-full.webp`
-4. Uploads both to R2 via the AWS S3 SDK for .NET (pointed at R2's S3-compatible endpoint).
-5. Saves a `Photo` row with both URLs, alt text, category, and the next `SortOrder`.
+1. Browser sends the raw original file to the API as `multipart/form-data` (never directly to R2). `POST /api/photos` binds this with loose `[FromForm]` parameters (`CategoryId`, `AltText`, `SortOrder`, `IsFeatured`, `IFormFile File`) rather than a bindable request class — `IFormFile` doesn't fit a JSON-style record, and a class buys nothing extra here since model binding only ever touches the members explicitly declared either way (no overposting exposure, same as the JSON DTOs elsewhere).
+2. API determines the next sequence number for that category from the `Photo.SequenceNumber` int column: `MAX(existing SequenceNumber for this category) + 1`. Deliberately `MAX`, not `COUNT` — deleting a photo out of the middle of a category (e.g. removing `patio-003` from `001-004`) must not produce a number that collides with a surviving row (`COUNT` would; `MAX+1` naturally skips past `004` to `005`).
+3. Generates two WebP files via ImageSharp from a single loaded `Image` instance, resizing down in sequence rather than reloading or cloning the source twice: resize to full size and encode first, then resize that same in-memory image further down for the thumbnail and encode again. No quality loss from chaining — WebP compression only happens at `SaveAsWebpAsync`, so the intermediate resize is plain pixel resampling, not a re-encode of already-lossy output — and it avoids holding two full-resolution copies in memory at once. Both sizes resize within a *square* bounding box (`ResizeMode.Max`, width = height), not a fixed width — this caps runaway portrait uploads (e.g. a 2000×8000 source) on whichever dimension is more constraining, without cropping any content out. Neither step upscales: if the source (or the already-resized intermediate) is already smaller than the target box, that step is skipped rather than stretching it up.
+   - Full size (1800×1800 max, quality 80) → `{category-slug}-{seq:000}-full.webp`, generated first — used only by the desktop lightbox
+   - Thumbnail (800×800 max, quality 80) → `{category-slug}-{seq:000}-thumb.webp`, generated from the now-1800-bounded image — used for the grid on every viewport, *and* reused as the enlarged image on small viewports (see Frontend structure), since a phone screen can't resolve the full file's extra detail anyway. Quality matches the full size (not the originally planned ~70-75) since the thumbnail also has to stand on its own as mobile's only enlarged view.
+4. Uploads both to R2 via the AWS S3 SDK for .NET (`AWSSDK.S3`, pointed at R2's S3-compatible endpoint via `ServiceURL` + `ForcePathStyle = true`). Implemented as two single-purpose services mirroring the existing `TokenService` pattern: an image-processing service (ImageSharp resize/encode only, no storage knowledge) and a storage service (R2 upload/delete via the S3 SDK only, no image-format knowledge). The storage service's delete method is reused as-is by the plain photo-delete path and by the category-delete cascade below, rather than duplicating R2-delete logic in two places.
+   - **R2/AWS SDK compatibility gotcha**: newer AWS SDK versions (including the v4 generation this project uses) default to streaming/chunked SigV4 payload signing on `PutObject` — R2 doesn't implement that AWS-specific extension and rejects it (`STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER not implemented`, then `STREAMING-AWS4-HMAC-SHA256-PAYLOAD not implemented` once the first layer is fixed). Required two fixes together: `RequestChecksumCalculation`/`ResponseChecksumValidation` set to `WHEN_REQUIRED` on `AmazonS3Config` (client-level), and `DisablePayloadSigning`/`DisableDefaultChecksumValidation` set to `true` on every `PutObjectRequest` (per-request level) — HTTPS still protects the payload in transit, so this isn't a security downgrade, just opting out of an AWS-only signing scheme R2 doesn't speak.
+5. Saves a `Photo` row with both URLs, alt text, category, `SequenceNumber`, and the next `SortOrder` — only after both R2 uploads succeed, so a failed upload never leaves a DB row pointing at objects that don't exist.
 6. On delete: remove both R2 objects **and** the DB row — don't orphan files in R2.
 
 ---
@@ -96,15 +98,20 @@ On photo upload:
 **Public site:**
 - Shared page template component: hero (title + background image), paragraph, "Contact Us" button (smooth-scrolls to footer), category-driven nav
 - Home: featured photos grid
-- Category page: thumbnail grid → click opens lightbox with full-size image
-  - Lightbox: forward/back buttons (left/right side) to navigate to the next/previous photo without closing
-  - Accessibility: thumbnails are keyboard-tabbable; activating one (Enter/Space) opens the fullscreen lightbox the same as a click
+- Category page: thumbnail grid → click/tap opens an enlarged view of that photo
+  - Desktop (wide viewport): modal lightbox using the **full** (1800px) image, with forward/back buttons (left/right side) to navigate to the next/previous photo without closing
+  - Small viewport: full-screen swipeable view instead of the modal, reusing the **thumbnail** (800px) image rather than fetching the full file — a phone screen can't resolve the extra detail in the 1800px file, so loading it there just burns bandwidth. No separate mobile-specific file and no backend involvement — purely a frontend choice of which of the two existing URLs to render, decided by a CSS breakpoint, never user-agent/device detection.
+  - Exiting either view returns the user to their last-viewed photo in the grid (not the one they originally clicked in on) — keeps their mental model consistent if they navigated several photos before exiting.
+  - Preloading the next/previous image (rather than fetching only on swipe/click) is worth adding if R2 latency turns out to be noticeable (~500ms+) — may be unnecessary now that the mobile view uses the much smaller thumbnail file; revisit once built and only if it feels slow, don't build it preemptively.
+  - Accessibility: thumbnails are keyboard-tabbable; activating one (Enter/Space) opens the same enlarged view as a click/tap
+  - `loading="lazy"` on all grid thumbnails (not the hero/header image, which stays eager) — needed for a good Google PageSpeed score
 - Footer (every page): contact form (with Turnstile) + address + phone
 - Reliability: per-image `onError` retry (couple attempts before giving up gracefully); if the initial categories/photos fetch fails entirely, render a hardcoded fallback home page (locally bundled images, no live menu) + the always-present contact section
 
 **Admin panel** (behind login):
 - Category CRUD, drag-to-reorder
 - Photo upload (with alt text field), delete, drag-to-reorder within category, toggle featured
+- Upload form should warn (not block) if the selected file is smaller than the full-size target (1800×1800) before submitting — client-side dimension check on the picked file, since a too-small source gets the upscale-guard skip server-side and ends up lower quality than intended
 - Phase 2: view stored contact submissions
 
 ---
@@ -128,7 +135,9 @@ On photo upload:
 ## Deployment
 
 - Docker Compose on the droplet: Caddy (reverse proxy + auto HTTPS) → React static build + ASP.NET Core API container
+- The API deliberately has no `UseHttpsRedirection()` — Caddy already terminates HTTPS at the edge and forwards plain HTTP internally, so the API enforcing its own HTTPS redirect behind that would be redundant at best and a redirect-loop risk at worst. This is an intentional decision, not an oversight — don't re-add it without revisiting this note.
 - `.env.example` in the repo with placeholder values, for the public GitHub copy
+- Config resolution: locally, secrets come from `dotnet user-secrets` (Development-only, never deployed); on the droplet, they come from the `.env` file via Docker Compose's `env_file:`, read through ASP.NET Core's built-in environment-variables config provider — no code difference between environments, `configuration["R2:AccountId"]` resolves the same way either way. The only catch: env var names can't contain `:`, so nested keys use a double underscore instead — the `.env` file needs `R2__AccountId`, `R2__AccessKeyId`, `R2__SecretAccessKey`, `R2__BucketName`, `Jwt__SigningKey`, etc. (double underscore, not colon).
 - R2 health: a lightweight background check in the API (e.g. periodic `HeadBucket` call) that emails you via the existing SMTP setup only on failure — no third-party monitoring service needed
 
 ---

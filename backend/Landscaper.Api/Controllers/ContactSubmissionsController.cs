@@ -23,8 +23,8 @@ public class ContactSubmissionsController : ControllerBase
     public async Task<ActionResult<IEnumerable<ContactSubmissionDto>>> GetAllContactSubmissions()
     {
         var contactSubmissions = await _context.ContactSubmissions
-            .Select(s => new ContactSubmissionDto(s.Id, s.Name, s.Email, s.Message, s.SourcePage, s.SubmittedAt))
             .OrderBy(s => s.Id)
+            .Select(s => new ContactSubmissionDto(s.Id, s.Name, s.Email, s.Message, s.SourcePage, s.SubmittedAt))
             .ToListAsync();
         return Ok(contactSubmissions);
     }

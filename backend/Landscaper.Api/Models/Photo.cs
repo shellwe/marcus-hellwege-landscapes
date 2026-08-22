@@ -9,6 +9,7 @@ public class Photo
     public required string FullUrl { get; set; }
     public required string AltText { get; set; }
     public int SortOrder { get; set; }
+    public int SequenceNumber { get; set; }
     public bool IsFeatured { get; set; }
     public required DateTimeOffset UploadedAt { get; set; }
 }

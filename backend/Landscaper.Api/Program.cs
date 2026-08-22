@@ -30,6 +30,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<ImageProcessingService>();
+builder.Services.AddScoped<R2StorageService>();
 
 var app = builder.Build();
 
@@ -38,8 +40,6 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-
-app.UseHttpsRedirection();
 
 app.UseAuthentication();
 

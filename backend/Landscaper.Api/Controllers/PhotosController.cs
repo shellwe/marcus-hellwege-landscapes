@@ -1,6 +1,7 @@
 using Landscaper.Api.Data;
 using Landscaper.Api.Dtos;
 using Landscaper.Api.Models;
+using Landscaper.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,18 +13,22 @@ namespace Landscaper.Api.Controllers;
 public class PhotosController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly R2StorageService _r2StorageService;
+    private readonly ImageProcessingService _imageProcessingService;
 
-    public PhotosController(AppDbContext context)
+    public PhotosController(AppDbContext context, R2StorageService r2StorageService, ImageProcessingService imageProcessingService)
     {
         _context = context;
+        _r2StorageService = r2StorageService;
+        _imageProcessingService = imageProcessingService;
     }
     
     [HttpGet]
     public async Task<ActionResult<IEnumerable<PhotoDto>>> GetAllPhotos()
     {
         var photos = await _context.Photos
-            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder, p.IsFeatured, p.UploadedAt  ))
             .OrderBy(p => p.StorageBaseName)
+            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder , p.SequenceNumber, p.IsFeatured, p.UploadedAt  ))
             .ToListAsync();
         return Ok(photos);
     }
@@ -32,9 +37,9 @@ public class PhotosController : ControllerBase
     public async Task<ActionResult<IEnumerable<PhotoDto>>> GetAllPhotosByCategory(int categoryId)
     {
         var photos = await _context.Photos
-            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder, p.IsFeatured, p.UploadedAt  ))
-            .Where(p => p.CategoryId == categoryId)
             .OrderBy(p => p.StorageBaseName)
+            .Where(p => p.CategoryId == categoryId)
+            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder, p.SequenceNumber,  p.IsFeatured, p.UploadedAt  ))
             .ToListAsync();
         return Ok(photos);
     }
@@ -50,30 +55,55 @@ public class PhotosController : ControllerBase
         }
 
         var photoDto = new PhotoDto(photo.Id, photo.CategoryId, photo.StorageBaseName, photo.ThumbnailUrl,
-            photo.FullUrl, photo.AltText, photo.SortOrder, photo.IsFeatured, photo.UploadedAt);
+            photo.FullUrl, photo.AltText, photo.SortOrder, photo.SequenceNumber, photo.IsFeatured, photo.UploadedAt);
         return Ok(photoDto);
     }
     
     [Authorize]
     [HttpPost]
-    public async Task<ActionResult<PhotoDto>> CreatePhoto(CreatePhotoRequest request)
+    public async Task<ActionResult<PhotoDto>> CreatePhoto(
+        [FromForm] int categoryId,
+        [FromForm] string altText,
+        [FromForm] int sortOrder,
+        [FromForm] bool isFeatured,
+        [FromForm] IFormFile file)
     {
+        var category = await _context.Categories.FindAsync(categoryId);
+        if (category == null)
+        {
+            return NotFound();
+        }
+        
+        var maxSequence = await _context.Photos
+            .Where(p => p.CategoryId == categoryId)
+            .MaxAsync(p => (int?)p.SequenceNumber) ?? 0;
+        var nextSequence = maxSequence + 1;        
+
+        var processed = _imageProcessingService.ImageResize(file.OpenReadStream());
+        var baseName = $"{category.Slug}-{nextSequence:000}";
+        var fullKey = $"{baseName}-full.webp";
+        var thumbKey = $"{baseName}-thumb.webp";
+
+        await _r2StorageService.UploadAsync(processed.FullBytes, fullKey);
+        await _r2StorageService.UploadAsync(processed.ThumbnailBytes, thumbKey);        
+        
         var photo = new Photo
         {
-            CategoryId = request.CategoryId,
-            StorageBaseName = request.StorageBaseName,
-            ThumbnailUrl = request.ThumbnailUrl,
-            FullUrl = request.FullUrl,
-            AltText = request.AltText,
-            SortOrder = request.SortOrder,
-            IsFeatured = request.IsFeatured,
+            CategoryId = categoryId,
+            StorageBaseName = baseName,
+            SequenceNumber = nextSequence,
+            ThumbnailUrl = _r2StorageService.GetPublicUrl(thumbKey),
+            FullUrl = _r2StorageService.GetPublicUrl(fullKey),
+            AltText = altText,
+            SortOrder = sortOrder,
+            IsFeatured = isFeatured,
             UploadedAt = DateTimeOffset.UtcNow
         };
         
         _context.Photos.Add(photo);
         await _context.SaveChangesAsync();
 
-        var photoDto = new PhotoDto(photo.Id, photo.CategoryId, photo.StorageBaseName, photo.ThumbnailUrl, photo.FullUrl, photo.AltText, photo.SortOrder, photo.IsFeatured, photo.UploadedAt);
+        var photoDto = new PhotoDto(photo.Id, photo.CategoryId, photo.StorageBaseName, photo.ThumbnailUrl, photo.FullUrl, photo.AltText, photo.SortOrder, photo.SequenceNumber, photo.IsFeatured, photo.UploadedAt);
 
         return CreatedAtAction(nameof(GetPhoto), new { photo.Id }, photoDto);
     }
@@ -100,6 +130,11 @@ public class PhotosController : ControllerBase
         
         if (photoToDelete == null)
             return NotFound();
+        var fullKey = $"{photoToDelete.StorageBaseName}-full.webp";
+        var thumbKey = $"{photoToDelete.StorageBaseName}-thumb.webp";
+
+        await _r2StorageService.DeleteAsync(fullKey);
+        await _r2StorageService.DeleteAsync(thumbKey);
         
         _context.Photos.Remove(photoToDelete);
         await _context.SaveChangesAsync();

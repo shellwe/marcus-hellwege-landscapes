@@ -1,0 +1,155 @@
+# Marcus Hellwege Landscapes
+
+A portfolio gallery website for a landscaping business. The public site is a set of marketing pages (home + one page per work category — patios, retaining walls, etc.) built around a photo gallery. The business owner manages that gallery himself through an admin panel: uploading and deleting photos, reordering them, editing alt text, and managing categories — no developer involvement needed after launch.
+
+## Project status
+
+**Built and tested end-to-end:**
+- Full backend API — Category/Photo/ContactSubmission CRUD, JWT auth
+- Image upload pipeline — multipart upload → ImageSharp resize into two WebP sizes → Cloudflare R2 storage → database record, with matching cleanup on delete (single photo and category cascade)
+
+**Not yet built:**
+- Public-facing React site (home, category pages, lightbox/gallery)
+- Admin panel UI
+- Deployment (Docker Compose, Caddy, droplet setup)
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Frontend | React (Vite) + React Router + Tailwind + shadcn/ui (admin panel) |
+| Backend | ASP.NET Core Web API (.NET 10), EF Core |
+| Database | SQLite (file-based) |
+| Image processing | SixLabors.ImageSharp → WebP, two sizes per photo |
+| Image storage | Cloudflare R2 (S3-compatible object storage) |
+| Auth | Single-admin JWT (password-only login, bcrypt-hashed) |
+| Hosting (planned) | DigitalOcean Droplet, Docker Compose, Caddy reverse proxy |
+
+## Repository structure
+
+```
+backend/
+  Landscaper.Api/
+    Controllers/     — CategoriesController, PhotosController, ContactSubmissionsController, AuthController
+    Models/           — EF Core entities (Category, Photo, ContactSubmission)
+    Dtos/             — request/response shapes exposed over HTTP (entities are never returned directly)
+    Services/         — ImageProcessingService (ImageSharp), R2StorageService (S3 SDK), TokenService (JWT)
+    Data/             — AppDbContext
+    Migrations/       — EF Core migrations
+frontend/             — not yet created
+```
+
+## Data model
+
+**Category** — `Id`, `Title`, `Slug` (unique), `ParagraphText`, `SortOrder`, `IsVisible`. Deleting a category cascades to its photos at the database level, but the API deletes each photo's R2 files first (see "Image pipeline" below) — the DB cascade never runs application code on its own, so it can't clean up external storage by itself.
+
+**Photo** — `Id`, `CategoryId` (FK), `StorageBaseName` (e.g. `patio-004`), `SequenceNumber` (per-category counter), `ThumbnailUrl`, `FullUrl`, `AltText`, `SortOrder`, `IsFeatured`, `UploadedAt`.
+
+**ContactSubmission** — `Id`, `Name`, `Email`, `Message`, `SourcePage`, `SubmittedAt`. No admin UI yet; the table exists purely so form submissions are never lost.
+
+## Image upload pipeline
+
+`POST /api/photos` accepts a `multipart/form-data` request (a raw image file plus `categoryId`, `altText`, `sortOrder`, `isFeatured`). On upload, the API:
+
+1. Looks up the category (for its slug) and computes the next per-category sequence number as `MAX(existing) + 1` — not a count, so numbers are never reused after a photo is deleted mid-sequence.
+2. Uses ImageSharp to produce two WebP files from a single decoded image: a full size (1800×1800 max, quality 80, used in the desktop lightbox) and a thumbnail (800×800 max, quality 80, used in the grid on every device and reused as the enlarged view on small viewports). Both are square-bounded (not fixed-width) so an extreme portrait upload can't produce an absurdly tall image, and neither ever upscales a smaller source.
+3. Uploads both files to Cloudflare R2 via the AWS SDK for .NET, pointed at R2's S3-compatible endpoint.
+4. Only after both uploads succeed, saves the `Photo` row — a failed upload never leaves a database row pointing at files that don't exist.
+
+Deleting a photo (or a category, which cascades) removes the R2 objects before removing the database row(s), so nothing is ever orphaned in storage.
+
+### R2 / AWS SDK compatibility note
+
+Cloudflare R2 doesn't implement AWS's newer streaming/chunked payload-signing extensions that the AWS SDK for .NET (v4) uses by default for `PutObject`. Without the settings below, uploads fail with `STREAMING-AWS4-HMAC-SHA256-PAYLOAD(-TRAILER) not implemented`. Two things are required together (already applied in `R2StorageService`):
+
+- `RequestChecksumCalculation` / `ResponseChecksumValidation` set to `WHEN_REQUIRED` on `AmazonS3Config`.
+- `DisablePayloadSigning` / `DisableDefaultChecksumValidation` set to `true` on every `PutObjectRequest`.
+
+HTTPS still protects the upload in transit, so this isn't a security downgrade — it's opting out of an AWS-only signing scheme R2 doesn't speak.
+
+## Getting started
+
+### Prerequisites
+
+- .NET 10 SDK
+- A [Six Labors Community License](https://sixlabors.com/pricing/) file — ImageSharp requires a valid license at *build* time (free for businesses under $1M annual revenue, but still requires registering and placing a license file, or the project won't build). Save the file as `sixlabors.lic` in `backend/Landscaper.Api/` (already gitignored).
+- A Cloudflare R2 bucket, with:
+  - Public bucket access enabled (for serving images to visitors)
+  - An R2 API token (Object Read & Write) for the Access Key ID / Secret Access Key the API uses to upload/delete
+
+### Secrets
+
+Nothing sensitive lives in `appsettings.json` or source control. Locally, set secrets via `dotnet user-secrets` from `backend/Landscaper.Api`:
+
+```
+dotnet user-secrets set "Jwt:SigningKey" "<a long random string>"
+dotnet user-secrets set "Admin:PasswordHash" "<a bcrypt hash of the admin password>"
+dotnet user-secrets set "R2:AccountId" "<cloudflare account id>"
+dotnet user-secrets set "R2:AccessKeyId" "<r2 access key id>"
+dotnet user-secrets set "R2:SecretAccessKey" "<r2 secret access key>"
+dotnet user-secrets set "R2:BucketName" "<bucket name>"
+dotnet user-secrets set "R2:PublicUrl" "<public bucket URL, e.g. https://pub-xxxx.r2.dev>"
+```
+
+`Admin:PasswordHash` needs to be a bcrypt hash (via `BCrypt.Net-Next`, already a project dependency), not the plaintext password — the login endpoint only ever compares against the hash.
+
+In production, the same keys are read from environment variables instead (via Docker Compose's `.env`), using a double underscore in place of the colon — e.g. `R2__AccessKeyId`. No code differs between environments; ASP.NET Core's configuration system resolves both the same way.
+
+### Database
+
+```
+cd backend/Landscaper.Api
+dotnet ef database update
+```
+
+Creates a local SQLite file (`app.db`) in whatever directory the process is run from, with the schema from `Migrations/` applied.
+
+### Running
+
+```
+dotnet run
+```
+
+Listens on `http://localhost:5164` (and `https://localhost:7071` if using the `https` launch profile — note the API currently has no HTTPS redirect enforced itself, since that's handled by the reverse proxy in production, not by Kestrel directly).
+
+## API reference / manual testing
+
+All mutating endpoints except the public contact-form submission require a bearer token. Examples below use `curl.exe` on Windows; PowerShell's built-in `Invoke-RestMethod`/`Invoke-WebRequest` in Windows PowerShell 5.1 don't support `-Form` multipart uploads, so `curl.exe` (bundled with Windows 10/11) is the simplest option for testing file uploads from a terminal.
+
+**Log in:**
+```
+curl.exe -X POST http://localhost:5164/api/auth/login -H "Content-Type: application/json" -d "{\"password\":\"your-admin-password\"}"
+```
+Returns `{"token":"..."}` — use that token in the `Authorization: Bearer <token>` header for every command below.
+
+**List categories:**
+```
+curl.exe http://localhost:5164/api/categories
+```
+
+**Create a category:**
+```
+curl.exe -X POST http://localhost:5164/api/categories -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d "{\"title\":\"Patios\",\"slug\":\"patio\",\"paragraphText\":\"\",\"sortOrder\":0,\"isVisible\":true}"
+```
+
+**Upload a photo:**
+```
+curl.exe -X POST http://localhost:5164/api/photos -H "Authorization: Bearer YOUR_TOKEN" -F "categoryId=1" -F "altText=A test photo" -F "sortOrder=0" -F "isFeatured=false" -F "file=@C:\path\to\photo.jpg"
+```
+Returns a `PhotoDto` with `thumbnailUrl`/`fullUrl` pointing at the public R2 URL — open either in a browser to confirm the image actually uploaded correctly, not just that the API returned 201.
+
+**Delete a photo:**
+```
+curl.exe -X DELETE http://localhost:5164/api/photos/{id} -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Delete a category** (also deletes all its photos, in R2 and the database):
+```
+curl.exe -X DELETE http://localhost:5164/api/categories/{id} -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Known gotchas
+
+- **SQLite file location**: the connection string (`Data Source=app.db`) is a relative path, so the actual `app.db` file lands wherever the process's working directory was at launch — not necessarily the project folder. If a database tool shows an unexpectedly empty schema, double-check it's pointed at the right file; most SQLite tools silently create a new empty database rather than erroring on a path that doesn't exist yet.
+- **ImageSharp build-time license**: forgetting to place `sixlabors.lic` (or letting it expire without renewal) will fail the build entirely, not just at runtime.
+- **`ResizeMode.Max` upscales by default**: ImageSharp doesn't skip resizing a source image that's already smaller than the target box unless you explicitly guard for it — `ImageProcessingService` checks dimensions before each resize for this reason.
