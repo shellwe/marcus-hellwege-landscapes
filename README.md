@@ -7,10 +7,15 @@ A portfolio gallery website for a landscaping business. The public site is a set
 **Built and tested end-to-end:**
 - Full backend API — Category/Photo/ContactSubmission CRUD, JWT auth
 - Image upload pipeline — multipart upload → ImageSharp resize into two WebP sizes → Cloudflare R2 storage → database record, with matching cleanup on delete (single photo and category cascade)
+- Frontend tooling — Vite + React + TypeScript, Tailwind v4, shadcn/ui, React Router and TanStack Query installed
+- Admin auth plumbing — `apiFetch` helper (attaches the bearer token, clears it on a 401) and `AuthContext` (`AuthProvider` + `useAuth`) tracking login state, backed by a JWT in `localStorage`
+
+**In progress:**
+- Wiring auth into the app (`main.tsx` provider/router setup, protected routes, a login page)
 
 **Not yet built:**
 - Public-facing React site (home, category pages, lightbox/gallery)
-- Admin panel UI
+- Admin panel UI (category/photo management, drag-to-reorder)
 - Deployment (Docker Compose, Caddy, droplet setup)
 
 ## Tech stack
@@ -36,7 +41,11 @@ backend/
     Services/         — ImageProcessingService (ImageSharp), R2StorageService (S3 SDK), TokenService (JWT)
     Data/             — AppDbContext
     Migrations/       — EF Core migrations
-frontend/             — not yet created
+frontend/
+  src/
+    contexts/         — AuthContext (admin login state, JWT in localStorage)
+    components/ui/     — shadcn/ui components
+    api.ts             — shared fetch helper (attaches bearer token, clears it on a 401)
 ```
 
 ## Data model
@@ -69,9 +78,23 @@ HTTPS still protects the upload in transit, so this isn't a security downgrade �
 
 ## Getting started
 
+Checklist for anyone pulling this repo down fresh (new clone, new machine, etc.):
+
+- [ ] Install the [Prerequisites](#prerequisites) below
+- [ ] Set backend [secrets](#secrets) via `dotnet user-secrets`
+- [ ] Apply [database](#database) migrations (`dotnet ef database update`)
+- [ ] `dotnet run` from `backend/Landscaper.Api` — confirm it's listening on `http://localhost:5164`
+- [ ] Copy `frontend/.env.example` to `frontend/.env.local` and fill in `VITE_API_BASE_URL` (see [Frontend](#frontend))
+- [ ] `npm install` from `frontend/`
+- [ ] `npm run dev` from `frontend/` — confirm it's reachable at `http://localhost:5173`
+
+None of `.env.local`, backend secrets, or the SQLite database file are in git — each of these needs to be (re)done on every machine you work from, even if you're pulling a repo you've already set up elsewhere.
+
 ### Prerequisites
 
 - .NET 10 SDK
+- Node.js (LTS) and npm
+- The [EF Core CLI tool](https://learn.microsoft.com/ef/core/cli/dotnet), if not already installed: `dotnet tool install --global dotnet-ef`
 - A [Six Labors Community License](https://sixlabors.com/pricing/) file — ImageSharp requires a valid license at *build* time (free for businesses under $1M annual revenue, but still requires registering and placing a license file, or the project won't build). Save the file as `sixlabors.lic` in `backend/Landscaper.Api/` (already gitignored).
 - A Cloudflare R2 bucket, with:
   - Public bucket access enabled (for serving images to visitors)
@@ -111,6 +134,22 @@ dotnet run
 ```
 
 Listens on `http://localhost:5164` (and `https://localhost:7071` if using the `https` launch profile — note the API currently has no HTTPS redirect enforced itself, since that's handled by the reverse proxy in production, not by Kestrel directly).
+
+### Frontend
+
+```
+cd frontend
+cp .env.example .env.local
+```
+
+Set `VITE_API_BASE_URL` in `.env.local` to wherever the backend is running (`http://localhost:5164` for the default local setup above). This file is gitignored — every machine needs its own copy.
+
+```
+npm install
+npm run dev
+```
+
+Listens on `http://localhost:5173` — the backend's CORS policy (`Program.cs`) only allows that exact origin, so if Vite ever starts on a different port, either free up 5173 or update the CORS policy to match.
 
 ## API reference / manual testing
 
