@@ -20,12 +20,24 @@ public class CategoriesController : ControllerBase
         _context = context;
         _r2StorageService = r2StorageService;
     }
-    
-    [HttpGet]
+
+    [Authorize]
+    [HttpGet("all")]
     public async Task<ActionResult<IEnumerable<CategoryDto>>> GetAllCategories()
     {
         var categories = await _context.Categories
-            .OrderBy(c => c.Title)
+            .OrderBy(c => c.SortOrder)
+            .Select(c => new CategoryDto(c.Id, c.Title, c.Slug, c.ParagraphText, c.SortOrder, c.IsVisible))
+            .ToListAsync();
+        return Ok(categories);
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<CategoryDto>>> GetVisibleCategories()
+    {
+        var categories = await _context.Categories
+            .OrderBy(c => c.SortOrder)
+            .Where(c => c.IsVisible)
             .Select(c => new CategoryDto(c.Id, c.Title, c.Slug, c.ParagraphText, c.SortOrder, c.IsVisible))
             .ToListAsync();
         return Ok(categories);
@@ -35,16 +47,30 @@ public class CategoriesController : ControllerBase
     public async Task<ActionResult<CategoryDto>> GetCategory(int id)
     {
         var category = await _context.Categories.FindAsync(id);
-        
+
         if (category == null)
         {
             return NotFound();
         }
-        
+
         var categoryDto = new CategoryDto(category.Id, category.Title, category.Slug, category.ParagraphText, category.SortOrder, category.IsVisible);
         return Ok(categoryDto);
     }
-    
+
+    [HttpGet("slug/{slug}")]
+    public async Task<ActionResult<CategoryDto>> GetCategoryBySlug(string slug)
+    {
+        var category = await _context.Categories
+            .Where(c => c.Slug == slug && c.IsVisible)
+            .Select(c => new CategoryDto(c.Id, c.Title, c.Slug, c.ParagraphText, c.SortOrder, c.IsVisible))
+            .FirstOrDefaultAsync();
+
+        if (category == null)
+            return NotFound();
+
+        return Ok(category);
+    }
+
     [Authorize]
     [HttpPost]
     public async Task<ActionResult<CategoryDto>> CreateCategory(CreateCategoryRequest request)
@@ -55,7 +81,7 @@ public class CategoriesController : ControllerBase
             Slug = request.Slug,
             ParagraphText = request.ParagraphText,
             SortOrder = request.SortOrder,
-            IsVisible = request.IsVisible,
+            IsVisible = false,
         };
 
         _context.Categories.Add(category);
@@ -64,7 +90,7 @@ public class CategoriesController : ControllerBase
         var categoryDto = new CategoryDto(category.Id, category.Title, category.Slug, category.ParagraphText, category.SortOrder, category.IsVisible);
         return CreatedAtAction(nameof(GetCategory), new { category.Id }, categoryDto);
     }
-    
+
     [Authorize]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateCategory(int id, UpdateCategoryRequest request)
@@ -100,7 +126,7 @@ public class CategoriesController : ControllerBase
             await _r2StorageService.DeleteAsync(fullKey);
             await _r2StorageService.DeleteAsync(thumbKey);
         }
-        
+
         _context.Categories.Remove(categoryToDelete);
         await _context.SaveChangesAsync();
 

@@ -7,15 +7,18 @@ A portfolio gallery website for a landscaping business. The public site is a set
 **Built and tested end-to-end:**
 - Full backend API — Category/Photo/ContactSubmission CRUD, JWT auth
 - Image upload pipeline — multipart upload → ImageSharp resize into two WebP sizes → Cloudflare R2 storage → database record, with matching cleanup on delete (single photo and category cascade)
-- Frontend tooling — Vite + React + TypeScript, Tailwind v4, shadcn/ui, React Router and TanStack Query installed
-- Admin auth plumbing — `apiFetch` helper (attaches the bearer token, clears it on a 401) and `AuthContext` (`AuthProvider` + `useAuth`) tracking login state, backed by a JWT in `localStorage`
+- Split public/admin category reads — the anonymous endpoint returns only visible categories, an authenticated one returns all (see [Category visibility](#category-visibility))
+- Frontend tooling — Vite + React + TypeScript, Tailwind v4, shadcn/ui (`base-nova` style, on Base UI), React Router and TanStack Query
+- Admin auth plumbing — `apiFetch` helper (attaches the bearer token, clears it on a 401) and `AuthContext` (`AuthProvider` + `useAuth`) tracking login state, backed by a JWT in `localStorage`; protected routes and a password-only login page
+- Theming — green/earth palette as shadcn CSS custom properties, all foreground pairings at WCAG AA, plus a light/dark/system toggle (`ThemeContext` + `ModeToggle`, with an inline pre-paint script in `index.html` to avoid a flash on load)
 
 **In progress:**
-- Wiring auth into the app (`main.tsx` provider/router setup, protected routes, a login page)
+- Admin category list — table of all categories with delete confirmation and TanStack Query mutations
 
 **Not yet built:**
+- Admin category edit (dialog form) and photo management (upload, delete, reorder, featured toggle)
+- Batch reorder endpoints — nothing currently writes `SortOrder` for photos, so drag-to-reorder has no API behind it yet
 - Public-facing React site (home, category pages, lightbox/gallery)
-- Admin panel UI (category/photo management, drag-to-reorder)
 - Deployment (Docker Compose, Caddy, droplet setup)
 
 ## Tech stack
@@ -43,14 +46,16 @@ backend/
     Migrations/       — EF Core migrations
 frontend/
   src/
-    contexts/         — AuthContext (admin login state, JWT in localStorage)
-    components/ui/     — shadcn/ui components
+    contexts/         — AuthContext (admin login state, JWT in localStorage), ThemeContext (light/dark/system)
+    components/       — AdminHome, Login, ProtectedRoute, Category, ModeToggle
+    components/ui/     — shadcn/ui components (copied into the repo, not imported from node_modules)
     api.ts             — shared fetch helper (attaches bearer token, clears it on a 401)
+    types.ts           — shared TypeScript interfaces mirroring the backend DTOs
 ```
 
 ## Data model
 
-**Category** — `Id`, `Title`, `Slug` (unique), `ParagraphText`, `SortOrder`, `IsVisible`. Deleting a category cascades to its photos at the database level, but the API deletes each photo's R2 files first (see "Image pipeline" below) — the DB cascade never runs application code on its own, so it can't clean up external storage by itself.
+**Category** — `Id`, `Title`, `Slug` (unique), `ParagraphText`, `SortOrder`, `IsVisible`. New categories are always created hidden (`IsVisible = false`) — see [Category visibility](#category-visibility). Deleting a category cascades to its photos at the database level, but the API deletes each photo's R2 files first (see "Image pipeline" below) — the DB cascade never runs application code on its own, so it can't clean up external storage by itself.
 
 **Photo** — `Id`, `CategoryId` (FK), `StorageBaseName` (e.g. `patio-004`), `SequenceNumber` (per-category counter), `ThumbnailUrl`, `FullUrl`, `AltText`, `SortOrder`, `IsFeatured`, `UploadedAt`.
 
@@ -75,6 +80,20 @@ Cloudflare R2 doesn't implement AWS's newer streaming/chunked payload-signing ex
 - `DisablePayloadSigning` / `DisableDefaultChecksumValidation` set to `true` on every `PutObjectRequest`.
 
 HTTPS still protects the upload in transit, so this isn't a security downgrade — it's opting out of an AWS-only signing scheme R2 doesn't speak.
+
+## Category visibility
+
+Categories follow a draft/publish model, like an unpublished blog post. `POST /api/categories` ignores any visibility passed in and always creates the category hidden, so the owner can add photos and write the paragraph text over days or weeks without it appearing on the live site. Publishing is an explicit `PUT` setting `IsVisible = true`.
+
+That split is enforced in the API rather than the frontend, so a draft category can't leak into the public site by forgetting a filter:
+
+| Endpoint | Auth | Hidden categories |
+|---|---|---|
+| `GET /api/categories` | anonymous | excluded |
+| `GET /api/categories/all` | bearer token | included |
+| `GET /api/categories/{id}` | bearer token | included |
+
+Photos are deliberately *not* filtered by their category's visibility. The R2 bucket is public, so every photo URL is already reachable by anyone holding it — filtering the API would make draft photos non-enumerable, not private, which isn't worth a second set of endpoints for marketing photos.
 
 ## Getting started
 
@@ -161,15 +180,25 @@ curl.exe -X POST http://localhost:5164/api/auth/login -H "Content-Type: applicat
 ```
 Returns `{"token":"..."}` — use that token in the `Authorization: Bearer <token>` header for every command below.
 
-**List categories:**
+**List categories** (public — visible only):
 ```
 curl.exe http://localhost:5164/api/categories
 ```
 
+**List all categories** (admin — includes hidden):
+```
+curl.exe http://localhost:5164/api/categories/all -H "Authorization: Bearer YOUR_TOKEN"
+```
+
 **Create a category:**
 ```
-curl.exe -X POST http://localhost:5164/api/categories -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d "{\"title\":\"Patios\",\"slug\":\"patio\",\"paragraphText\":\"\",\"sortOrder\":0,\"isVisible\":true}"
+curl.exe -X POST http://localhost:5164/api/categories -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d "{\"title\":\"Patios\",\"slug\":\"patios\",\"paragraphText\":\"\",\"sortOrder\":0}"
 ```
+`CreateCategoryRequest` has no `isVisible` field — new categories are always hidden. Use the update endpoint to publish one:
+```
+curl.exe -X PUT http://localhost:5164/api/categories/1 -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d "{\"title\":\"Patios\",\"slug\":\"patios\",\"paragraphText\":\"\",\"sortOrder\":0,\"isVisible\":true}"
+```
+`UpdateCategoryRequest` requires every field, so send the whole object — a partial body is rejected as a validation error, not merged.
 
 **Upload a photo:**
 ```

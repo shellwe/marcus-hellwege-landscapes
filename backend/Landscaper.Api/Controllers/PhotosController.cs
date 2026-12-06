@@ -27,7 +27,7 @@ public class PhotosController : ControllerBase
     public async Task<ActionResult<IEnumerable<PhotoDto>>> GetAllPhotos()
     {
         var photos = await _context.Photos
-            .OrderBy(p => p.StorageBaseName)
+            .OrderBy(p => p.SortOrder)
             .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder , p.SequenceNumber, p.IsFeatured, p.UploadedAt  ))
             .ToListAsync();
         return Ok(photos);
@@ -37,7 +37,7 @@ public class PhotosController : ControllerBase
     public async Task<ActionResult<IEnumerable<PhotoDto>>> GetAllPhotosByCategory(int categoryId)
     {
         var photos = await _context.Photos
-            .OrderBy(p => p.StorageBaseName)
+            .OrderBy(p => p.SortOrder)
             .Where(p => p.CategoryId == categoryId)
             .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder, p.SequenceNumber,  p.IsFeatured, p.UploadedAt  ))
             .ToListAsync();
@@ -117,6 +117,8 @@ public class PhotosController : ControllerBase
             return NotFound();
 
         photoToUpdate.AltText = request.AltText;
+        photoToUpdate.SortOrder = request.SortOrder;
+        photoToUpdate.IsFeatured = request.IsFeatured;
 
         await _context.SaveChangesAsync();
         return NoContent();
