@@ -28,7 +28,7 @@ public class PhotosController : ControllerBase
     {
         var photos = await _context.Photos
             .OrderBy(p => p.SortOrder)
-            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder , p.SequenceNumber, p.IsFeatured, p.UploadedAt  ))
+            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.Caption, p.SortOrder, p.SequenceNumber, p.IsFeatured, p.UploadedAt))
             .ToListAsync();
         return Ok(photos);
     }
@@ -39,7 +39,7 @@ public class PhotosController : ControllerBase
         var photos = await _context.Photos
             .OrderBy(p => p.SortOrder)
             .Where(p => p.CategoryId == categoryId)
-            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.SortOrder, p.SequenceNumber,  p.IsFeatured, p.UploadedAt  ))
+            .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.Caption, p.SortOrder, p.SequenceNumber, p.IsFeatured, p.UploadedAt))
             .ToListAsync();
         return Ok(photos);
     }
@@ -55,7 +55,7 @@ public class PhotosController : ControllerBase
         }
 
         var photoDto = new PhotoDto(photo.Id, photo.CategoryId, photo.StorageBaseName, photo.ThumbnailUrl,
-            photo.FullUrl, photo.AltText, photo.SortOrder, photo.SequenceNumber, photo.IsFeatured, photo.UploadedAt);
+            photo.FullUrl, photo.AltText, photo.Caption, photo.SortOrder, photo.SequenceNumber, photo.IsFeatured, photo.UploadedAt);
         return Ok(photoDto);
     }
     
@@ -64,6 +64,7 @@ public class PhotosController : ControllerBase
     public async Task<ActionResult<PhotoDto>> CreatePhoto(
         [FromForm] int categoryId,
         [FromForm] string altText,
+        [FromForm] string? caption,
         [FromForm] int sortOrder,
         [FromForm] bool isFeatured,
         [FromForm] IFormFile file)
@@ -95,6 +96,7 @@ public class PhotosController : ControllerBase
             ThumbnailUrl = _r2StorageService.GetPublicUrl(thumbKey),
             FullUrl = _r2StorageService.GetPublicUrl(fullKey),
             AltText = altText,
+            Caption = caption,
             SortOrder = sortOrder,
             IsFeatured = isFeatured,
             UploadedAt = DateTimeOffset.UtcNow
@@ -103,7 +105,7 @@ public class PhotosController : ControllerBase
         _context.Photos.Add(photo);
         await _context.SaveChangesAsync();
 
-        var photoDto = new PhotoDto(photo.Id, photo.CategoryId, photo.StorageBaseName, photo.ThumbnailUrl, photo.FullUrl, photo.AltText, photo.SortOrder, photo.SequenceNumber, photo.IsFeatured, photo.UploadedAt);
+        var photoDto = new PhotoDto(photo.Id, photo.CategoryId, photo.StorageBaseName, photo.ThumbnailUrl, photo.FullUrl, photo.AltText, photo.Caption, photo.SortOrder, photo.SequenceNumber, photo.IsFeatured, photo.UploadedAt);
 
         return CreatedAtAction(nameof(GetPhoto), new { photo.Id }, photoDto);
     }
@@ -117,6 +119,7 @@ public class PhotosController : ControllerBase
             return NotFound();
 
         photoToUpdate.AltText = request.AltText;
+        photoToUpdate.Caption = request.Caption;
         photoToUpdate.SortOrder = request.SortOrder;
         photoToUpdate.IsFeatured = request.IsFeatured;
 

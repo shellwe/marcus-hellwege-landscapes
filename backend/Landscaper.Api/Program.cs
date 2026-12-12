@@ -1,9 +1,11 @@
 using System.Text;
 using Landscaper.Api.Data;
+using Landscaper.Api.OpenApi;
 using Landscaper.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
 
 var  myAllowSpecificOrigins = "_myAllowSpecificOrigins";
 
@@ -13,7 +15,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    // Teach the generated spec about bearer auth, and mark which endpoints
+    // need it, so Scalar can offer a token box and send the header.
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<AuthorizeOperationTransformer>();
+});
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
@@ -49,6 +57,9 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    // Browsable API reference at http://localhost:5164/scalar
+    app.MapScalarApiReference();
+    app.MapScalarApiReference();
 }
 
 app.UseCors(myAllowSpecificOrigins);

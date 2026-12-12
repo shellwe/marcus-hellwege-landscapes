@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -9,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { ModeToggle } from '@/components/ModeToggle'
 import { CategoryFormDialog } from '@/components/CategoryFormDialog'
 import {
@@ -138,6 +139,7 @@ function AdminHome() {
             <TableHead>Sort Order</TableHead>
             <TableHead>Visibility</TableHead>
             <TableHead>Edit</TableHead>
+            <TableHead>Photos</TableHead>
             <TableHead>Delete</TableHead>
           </TableRow>
         </TableHeader>
@@ -157,6 +159,12 @@ function AdminHome() {
                   Edit
                 </Button>
               </TableCell>
+              <TableCell>
+                <Link to={`/admin/categories/${category.id}/photos`} className={buttonVariants({ variant: "secondary" })}>
+                  Photos
+                </Link>
+              </TableCell>
+
               <TableCell>
                 <Button
                   variant="destructive"

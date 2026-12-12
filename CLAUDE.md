@@ -55,7 +55,8 @@ Photo
   SequenceNumber        -- per-category int, next = MAX(existing SequenceNumber for category) + 1; never reused after a delete
   ThumbnailUrl
   FullUrl
-  AltText
+  AltText               -- screen-reader description of the image; should always be populated
+  Caption               -- nullable; optional visible copy shown with the *enlarged* image only (see Frontend structure). Deliberately separate from AltText: alt text describes the image for someone who cannot see it, while a caption is editorial copy read *in addition* to the image, so neither substitutes for the other
   SortOrder
   IsFeatured            -- bool, drives homepage
   UploadedAt
@@ -103,6 +104,7 @@ On photo upload:
   - Small viewport: full-screen swipeable view instead of the modal, reusing the **thumbnail** (800px) image rather than fetching the full file — a phone screen can't resolve the extra detail in the 1800px file, so loading it there just burns bandwidth. No separate mobile-specific file and no backend involvement — purely a frontend choice of which of the two existing URLs to render, decided by a CSS breakpoint, never user-agent/device detection.
   - Exiting either view returns the user to their last-viewed photo in the grid (not the one they originally clicked in on) — keeps their mental model consistent if they navigated several photos before exiting.
   - Preloading the next/previous image (rather than fetching only on swipe/click) is worth adding if R2 latency turns out to be noticeable (~500ms+) — may be unnecessary now that the mobile view uses the much smaller thumbnail file; revisit once built and only if it feels slow, don't build it preemptively.
+  - Captions (`Photo.Caption`): never rendered on the grid thumbnails, on any viewport — the grid stays purely visual. Shown only with the enlarged image: in the desktop lightbox, and in the small-viewport full-screen view, where it stays visible the whole time the image is open rather than hiding behind a tap. Most photos will have no caption, so the enlarged view must lay out correctly when it is absent — no reserved empty strip, no controls shifting position between a captioned and an uncaptioned photo.
   - Accessibility: thumbnails are keyboard-tabbable; activating one (Enter/Space) opens the same enlarged view as a click/tap
   - `loading="lazy"` on all grid thumbnails (not the hero/header image, which stays eager) — needed for a good Google PageSpeed score
 - Footer (every page): contact form (with Turnstile) + address + phone
@@ -111,6 +113,7 @@ On photo upload:
 **Admin panel** (behind login):
 - Category CRUD, drag-to-reorder
 - Photo upload (with alt text field), delete, drag-to-reorder within category, toggle featured
+- Caption editing per photo, alongside alt text — both optional at upload time and editable from the photo grid afterwards. Surface a visible marker on photos with empty alt text; a missing caption is a normal state, a missing alt text is an accessibility and PageSpeed defect
 - Upload form should warn (not block) if the selected file is smaller than the full-size target (1800×1800) before submitting — client-side dimension check on the picked file, since a too-small source gets the upscale-guard skip server-side and ends up lower quality than intended
 - Phase 2: view stored contact submissions
 

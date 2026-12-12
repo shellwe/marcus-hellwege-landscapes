@@ -1,6 +1,254 @@
-@Landscaper.Api_HostAddress = http://localhost:5164
+# Landscaper API - request scratchpad
+#
+# Run these from Visual Studio's built-in .http editor, or VS Code with the
+# "REST Client" extension. Click "Send Request" above any request below.
+#
+# HOW THE TOKEN WORKS
+#   Send the "login" request once. It is tagged `# @name login`, which lets
+#   every request below it pull the token out of that response by name:
+#       {{login.response.body.$.token}}
+#   The response is cached for the editor session, so you only log in again
+#   when the token expires (30 days) or you restart the editor.
+#
+# NOTE ON @password
+#   This file is committed to git, so the password lives in user-secrets, not
+#   here. Paste it into @password while working locally and clear it before
+#   committing, or keep a gitignored copy of this file for daily use.
+#
+# Endpoints marked ANONYMOUS need no token. Everything else is [Authorize].
 
-GET {{Landscaper.Api_HostAddress}}/weatherforecast/
+@host = http://localhost:5164
+@password = your-admin-password
+
+### ---------------------------------------------------------------- AUTH ----
+
+# @name login
+# ANONYMOUS. Returns { "token": "<jwt>" }. 401 if the password is wrong.
+POST {{host}}/api/Auth/login
+Content-Type: application/json
+
+{
+  "password": "{{password}}"
+}
+
+### ---------------------------------------------------------- CATEGORIES ----
+
+# ANONYMOUS. Public list - visible categories only, ordered by SortOrder.
+GET {{host}}/api/Categories
 Accept: application/json
 
 ###
+
+# Admin list - every category including hidden drafts.
+GET {{host}}/api/Categories/all
+Accept: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+
+# ANONYMOUS. One category by id. 404 if it does not exist.
+GET {{host}}/api/Categories/4
+Accept: application/json
+
+###
+
+# ANONYMOUS. One category by slug - what the public category page uses.
+# Visible categories only, so a hidden category returns 404 here even though
+# the by-id route above would return it.
+GET {{host}}/api/Categories/slug/retaining-walls
+Accept: application/json
+
+###
+
+# Create. Note there is no isVisible field: new categories are always created
+# hidden, and publishing is a separate PUT. Returns 201 + the created body.
+POST {{host}}/api/Categories
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "title": "Fire Pits",
+  "slug": "fire-pits",
+  "paragraphText": "Built-in and freestanding fire features.",
+  "sortOrder": 5
+}
+
+###
+
+# Update. This is a FULL REPLACE - every field is required, and any field you
+# omit is overwritten with its type default (title would become null, which
+# fails validation; isVisible would silently become false). Always send the
+# whole object. Returns 204.
+PUT {{host}}/api/Categories/4
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "title": "Retaining Walls",
+  "slug": "retaining-walls",
+  "paragraphText": "Engineered block and natural stone retaining walls.",
+  "sortOrder": 1,
+  "isVisible": true
+}
+
+###
+
+# Publish a draft: same PUT, isVisible flipped to true.
+PUT {{host}}/api/Categories/11
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "title": "Patios",
+  "slug": "patios",
+  "paragraphText": "Custom paver, flagstone, and natural stone patios.",
+  "sortOrder": 0,
+  "isVisible": true
+}
+
+###
+
+# Delete. Cascades to every Photo row in the category at the DB level, and the
+# controller deletes those photos' R2 objects first so nothing is orphaned.
+# Returns 204.
+DELETE {{host}}/api/Categories/99
+Authorization: Bearer {{login.response.body.$.token}}
+
+### -------------------------------------------------------------- PHOTOS ----
+
+# ANONYMOUS. Every photo across all categories, ordered by SortOrder.
+# The homepage featured grid filters this client-side on isFeatured.
+GET {{host}}/api/Photos
+Accept: application/json
+
+###
+
+# ANONYMOUS. Photos in one category, ordered by SortOrder - the category page
+# grid and the admin photo manager both use this.
+GET {{host}}/api/Photos/category/4
+Accept: application/json
+
+###
+
+# ANONYMOUS. One photo by id.
+GET {{host}}/api/Photos/4
+Accept: application/json
+
+###
+
+# Upload. multipart/form-data, not JSON - IFormFile cannot travel in a JSON
+# body. The API resizes to two WebP sizes, uploads both to R2, then writes the
+# row, so a failed upload never leaves a row pointing at missing objects.
+#
+# The `< ./path` syntax reads a file from disk relative to THIS .http file.
+# Point it at a real image before sending.
+#
+# sequenceNumber is assigned server-side (MAX+1 within the category) and is
+# not accepted here. caption is optional.
+POST {{host}}/api/Photos
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: multipart/form-data; boundary=LandscaperBoundary
+
+--LandscaperBoundary
+Content-Disposition: form-data; name="categoryId"
+
+4
+--LandscaperBoundary
+Content-Disposition: form-data; name="altText"
+
+A dry-stacked limestone retaining wall holding back a planted slope
+--LandscaperBoundary
+Content-Disposition: form-data; name="caption"
+
+Dry-stacked limestone, no mortar - the drainage gravel behind it is what keeps it straight.
+--LandscaperBoundary
+Content-Disposition: form-data; name="sortOrder"
+
+0
+--LandscaperBoundary
+Content-Disposition: form-data; name="isFeatured"
+
+true
+--LandscaperBoundary
+Content-Disposition: form-data; name="file"; filename="wall.jpg"
+Content-Type: image/jpeg
+
+< ./sample-photos/wall.jpg
+--LandscaperBoundary--
+
+###
+
+# Update photo metadata. Like the category PUT this is a full replace, so send
+# all four fields every time. Returns 204.
+#   altText  - for screen readers; describes what the image shows
+#   caption  - visible editorial copy, shown with the enlarged image
+PUT {{host}}/api/Photos/4
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "altText": "A dry-stacked limestone retaining wall holding back a planted slope",
+  "caption": "Dry-stacked limestone, no mortar.",
+  "sortOrder": 0,
+  "isFeatured": true
+}
+
+###
+
+# Clear a caption by sending null - caption is the one nullable field here.
+PUT {{host}}/api/Photos/4
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "altText": "A dry-stacked limestone retaining wall holding back a planted slope",
+  "caption": null,
+  "sortOrder": 0,
+  "isFeatured": true
+}
+
+###
+
+# Delete. Removes both R2 objects (-full.webp and -thumb.webp) and then the
+# row. Returns 204.
+DELETE {{host}}/api/Photos/99
+Authorization: Bearer {{login.response.body.$.token}}
+
+### -------------------------------------------- CONTACT SUBMISSIONS ----
+
+# ANONYMOUS - this is the public contact form's endpoint.
+POST {{host}}/api/ContactSubmissions
+Content-Type: application/json
+
+{
+  "name": "Jane Homeowner",
+  "email": "jane@example.com",
+  "message": "Interested in a quote for a paver patio, roughly 300 sq ft.",
+  "sourcePage": "/patios",
+  "submittedAt": "2026-12-11T20:00:00Z"
+}
+
+###
+
+# Admin list of everything submitted.
+GET {{host}}/api/ContactSubmissions
+Accept: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+
+GET {{host}}/api/ContactSubmissions/1
+Accept: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+
+DELETE {{host}}/api/ContactSubmissions/99
+Authorization: Bearer {{login.response.body.$.token}}
+
+### ------------------------------------------------------------- OPENAPI ----
+
+# The raw spec. Development only - MapOpenApi is inside the IsDevelopment
+# block, so this 404s in production.
+GET {{host}}/openapi/v1.json
+Accept: application/json
