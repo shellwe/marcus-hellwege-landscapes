@@ -1,0 +1,167 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useMutation } from '@tanstack/react-query'
+import { CheckCircle2, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Turnstile } from '@/components/public/Turnstile'
+import { apiFetch } from '@/api'
+
+const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
+
+export function ContactForm() {
+  const location = useLocation()
+
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [message, setMessage] = useState('')
+  const [token, setToken] = useState<string | null>(null)
+  const [resetSignal, setResetSignal] = useState(0)
+
+  const submit = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/contactsubmissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          email,
+          message,
+          // Which page the enquiry came from, so the owner knows what the
+          // visitor was looking at when they got in touch.
+          sourcePage: location.pathname,
+          turnstileToken: token,
+        }),
+      }),
+    onSuccess: () => {
+      setName('')
+      setEmail('')
+      setMessage('')
+      // Turnstile tokens are single-use: without a reset, a second enquiry in
+      // the same visit would be rejected by Cloudflare.
+      setToken(null)
+      setResetSignal((n) => n + 1)
+    },
+    onError: () => {
+      setToken(null)
+      setResetSignal((n) => n + 1)
+    },
+  })
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    submit.mutate()
+  }
+
+  if (submit.isSuccess) {
+    return (
+      <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 p-6">
+        <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" />
+        <div>
+          <p className="font-medium">Thanks &mdash; your message is on its way.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            We&rsquo;ll get back to you shortly.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-4"
+            onClick={() => submit.reset()}
+          >
+            Send another message
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="contact-name">Name</Label>
+          <Input
+            id="contact-name"
+            name="name"
+            autoComplete="name"
+            required
+            maxLength={200}
+            value={name}
+            disabled={submit.isPending}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="contact-email">Email</Label>
+          <Input
+            id="contact-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={200}
+            value={email}
+            disabled={submit.isPending}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="contact-message">How can we help?</Label>
+        <Textarea
+          id="contact-message"
+          name="message"
+          required
+          maxLength={5000}
+          rows={5}
+          placeholder="Tell us a bit about your property and what you have in mind."
+          value={message}
+          disabled={submit.isPending}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+      </div>
+
+      {siteKey ? (
+        <Turnstile siteKey={siteKey} onToken={setToken} resetSignal={resetSignal} />
+      ) : (
+        // Visible rather than silent: a missing key would otherwise look like
+        // a working form that rejects every submission.
+        <p className="text-sm text-destructive">
+          The contact form is not configured (VITE_TURNSTILE_SITE_KEY is missing).
+        </p>
+      )}
+
+      {submit.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Your message could not be sent. Please try again, or call us using the
+          number above.
+        </p>
+      )}
+
+      <div>
+        <Button
+          type="submit"
+          size="lg"
+          // The captcha must be solved before this enables: the server rejects
+          // a submission without a valid token anyway, so letting someone fill
+          // the form and fail at the last step would just waste their time.
+          disabled={
+            submit.isPending ||
+            token === null ||
+            name.trim() === '' ||
+            email.trim() === '' ||
+            message.trim() === ''
+          }
+        >
+          {submit.isPending && <Loader2 className="animate-spin" />}
+          {submit.isPending ? 'Sending...' : 'Send message'}
+        </Button>
+      </div>
+    </form>
+  )
+}

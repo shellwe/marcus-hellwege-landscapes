@@ -91,6 +91,49 @@ public class CategoriesController : ControllerBase
         return CreatedAtAction(nameof(GetCategory), new { category.Id }, categoryDto);
     }
 
+    /// <summary>
+    /// Applies a whole new ordering in one transaction. Send every row in the
+    /// collection, not just the ones that moved - the client already knows the
+    /// final order, and sending all of it makes the result independent of
+    /// whatever the server currently holds.
+    /// </summary>
+    [Authorize]
+    [HttpPut("reorder")]
+    public async Task<IActionResult> ReorderCategories(List<ReorderItem> items)
+    {
+        if (items.Count == 0)
+        {
+            return BadRequest("No items supplied.");
+        }
+
+        var ids = items.Select(i => i.Id).ToList();
+        if (ids.Distinct().Count() != ids.Count)
+        {
+            return BadRequest("The same id appeared more than once.");
+        }
+
+        var rows = await _context.Categories
+            .Where(r => ids.Contains(r.Id))
+            .ToListAsync();
+
+        // Fail the whole batch rather than reordering a subset: a partial
+        // apply would leave the collection in an order the client never asked
+        // for and cannot predict.
+        if (rows.Count != ids.Count)
+        {
+            return NotFound("One or more categories no longer exist.");
+        }
+
+        var newOrder = items.ToDictionary(i => i.Id, i => i.SortOrder);
+        foreach (var row in rows)
+        {
+            row.SortOrder = newOrder[row.Id];
+        }
+
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
     [Authorize]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateCategory(int id, UpdateCategoryRequest request)

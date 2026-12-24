@@ -1,6 +1,7 @@
 using Landscaper.Api.Data;
 using Landscaper.Api.Dtos;
 using Landscaper.Api.Models;
+using Landscaper.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace Landscaper.Api.Controllers;
 public class ContactSubmissionsController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly TurnstileService _turnstileService;
 
-    public ContactSubmissionsController(AppDbContext context)
+    public ContactSubmissionsController(AppDbContext context, TurnstileService turnstileService)
     {
         _context = context;
+        _turnstileService = turnstileService;
     }
     
     [Authorize]
@@ -23,7 +26,9 @@ public class ContactSubmissionsController : ControllerBase
     public async Task<ActionResult<IEnumerable<ContactSubmissionDto>>> GetAllContactSubmissions()
     {
         var contactSubmissions = await _context.ContactSubmissions
-            .OrderBy(s => s.Id)
+            // Id, not SubmittedAt: SQLite cannot ORDER BY a DateTimeOffset.
+            // Ids are monotonic, so descending id is the same newest-first order.
+            .OrderByDescending(s => s.Id)
             .Select(s => new ContactSubmissionDto(s.Id, s.Name, s.Email, s.Message, s.SourcePage, s.SubmittedAt))
             .ToListAsync();
         return Ok(contactSubmissions);
@@ -46,12 +51,35 @@ public class ContactSubmissionsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ContactSubmissionDto>> CreateContactSubmission(CreateContactSubmissionRequest request)
     {
+        var isHuman = await _turnstileService.IsValidAsync(
+            request.TurnstileToken,
+            HttpContext.Connection.RemoteIpAddress?.ToString());
+
+        if (!isHuman)
+        {
+            return BadRequest("Captcha verification failed. Please try again.");
+        }
+
+        // Cheap server-side validation. The form checks these too, but the
+        // endpoint is public and nothing stops a direct POST.
+        if (string.IsNullOrWhiteSpace(request.Name) ||
+            string.IsNullOrWhiteSpace(request.Email) ||
+            string.IsNullOrWhiteSpace(request.Message))
+        {
+            return BadRequest("Name, email and message are all required.");
+        }
+
+        if (request.Name.Length > 200 || request.Email.Length > 200 || request.Message.Length > 5000)
+        {
+            return BadRequest("One or more fields are too long.");
+        }
+
         var contactSubmission = new ContactSubmission
         {
             Name = request.Name,
             Email = request.Email,
             Message = request.Message,
-            SourcePage = request.SourcePage,
+            SourcePage = string.IsNullOrWhiteSpace(request.SourcePage) ? "/" : request.SourcePage,
             SubmittedAt = DateTimeOffset.UtcNow
         };
         _context.ContactSubmissions.Add(contactSubmission);

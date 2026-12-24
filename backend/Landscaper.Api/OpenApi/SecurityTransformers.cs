@@ -60,7 +60,7 @@ internal sealed class AuthorizeOperationTransformer : IOpenApiOperationTransform
         operation.Security ??= new List<OpenApiSecurityRequirement>();
         operation.Security.Add(new OpenApiSecurityRequirement
         {
-            [new OpenApiSecuritySchemeReference("Bearer")] = new List<string>()
+            [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = new List<string>()
         });
 
         return Task.CompletedTask;

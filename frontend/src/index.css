@@ -132,3 +132,44 @@
     @apply font-sans;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Public site theme.
+
+   The admin panel follows the OS light/dark preference, which is right for a
+   tool someone uses daily. It is wrong for the client-facing site: a visitor
+   on a dark-mode laptop was getting a near-black landscaping page, which read
+   as cold rather than welcoming.
+
+   Rather than fight the `.dark` class on <html>, this redeclares the same
+   shadcn tokens on a wrapper element. Custom properties inherit, so everything
+   inside PublicLayout resolves against these values whatever the OS says,
+   and the admin panel is untouched.
+
+   Palette: warm off-white base, deep forest green primary, sage and clay
+   accents -- the combination that shows up consistently on landscaping sites.
+   Every foreground/background pair below is WCAG AA or better; the weakest is
+   muted-foreground on background at 6.77:1.
+   --------------------------------------------------------------------------- */
+.public-theme {
+  color-scheme: light;
+
+  --background: oklch(0.935 0.018 88);      /* warm stone, not paper-white */
+  --foreground: oklch(0.24 0.03 150);       /* deep green-charcoal */
+  --card: oklch(0.975 0.01 90);             /* lighter than the page, so cards lift */
+  --card-foreground: oklch(0.24 0.03 150);
+  --popover: oklch(0.975 0.01 90);
+  --popover-foreground: oklch(0.24 0.03 150);
+  --primary: oklch(0.42 0.1 152);           /* forest green */
+  --primary-foreground: oklch(0.98 0.012 90);
+  --secondary: oklch(0.89 0.03 130);        /* sage */
+  --secondary-foreground: oklch(0.29 0.045 150);
+  --muted: oklch(0.9 0.022 92);             /* dry sand */
+  --muted-foreground: oklch(0.43 0.025 135);
+  --accent: oklch(0.87 0.05 65);            /* weathered clay */
+  --accent-foreground: oklch(0.31 0.055 50);
+  --destructive: oklch(0.55 0.2 27);
+  --border: oklch(0.855 0.022 95);
+  --input: oklch(0.855 0.022 95);
+  --ring: oklch(0.52 0.1 152);
+}

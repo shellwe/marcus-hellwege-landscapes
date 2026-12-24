@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { arrayMove } from '@dnd-kit/sortable'
+import { ChevronDown, ChevronUp, Images, Mail } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -10,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { ModeToggle } from '@/components/ModeToggle'
 import { CategoryFormDialog } from '@/components/CategoryFormDialog'
 import {
@@ -25,7 +27,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useAuth } from '../contexts/AuthContext'
 import { apiFetch } from '@/api'
-import type { Category } from '../types'
+import type { Category, ContactSubmission, Photo, ReorderItem } from '../types'
+
+const categoriesKey = ['categories', 'all']
 
 function AdminHome() {
   const { logout } = useAuth()
@@ -34,8 +38,21 @@ function AdminHome() {
   // Typed at the fetch boundary, so `data` is Category[] and the .map()
   // callback is inferred rather than annotated.
   const { isPending, isError, data, error } = useQuery<Category[]>({
-    queryKey: ['categories', 'all'],
+    queryKey: categoriesKey,
     queryFn: () => apiFetch('/api/categories/all'),
+  })
+
+  // Only used for the per-category photo count. Counting client-side avoids
+  // adding a PhotoCount field to CategoryDto; at this scale one extra request
+  // is cheaper than the churn of changing a positional record again.
+  const photosQuery = useQuery<Photo[]>({
+    queryKey: ['photos', 'all'],
+    queryFn: () => apiFetch('/api/photos'),
+  })
+
+  const messages = useQuery<ContactSubmission[]>({
+    queryKey: ['contact-submissions'],
+    queryFn: () => apiFetch('/api/contactsubmissions'),
   })
 
   const [pendingDelete, setPendingDelete] = useState<Category | null>(null)
@@ -61,8 +78,10 @@ function AdminHome() {
     onSuccess: (_data, id) => {
       const deleted = data?.find((category) => category.id === id)
       // Prefix match: invalidates ['categories', 'all'] and ['categories'],
-      // so both the admin table and the public list refetch.
+      // so both the admin table and the public list refetch. Photos go too,
+      // since deleting a category cascades to its photo rows.
       queryClient.invalidateQueries({ queryKey: ['categories'] })
+      queryClient.invalidateQueries({ queryKey: ['photos'] })
       setPendingDelete(null)
       toast.success(deleted ? `Deleted "${deleted.title}"` : 'Category deleted')
     },
@@ -71,12 +90,53 @@ function AdminHome() {
     },
   })
 
+  const reorder = useMutation({
+    mutationFn: (items: ReorderItem[]) =>
+      apiFetch('/api/categories/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(items),
+      }),
+    onError: (err) => {
+      toast.error(`Reorder failed: ${err.message}`)
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
+    },
+  })
+
+  /**
+   * Moves one row up or down. Arrows rather than drag-and-drop: this is a
+   * short list in a table, where a click into a row is ambiguous with the
+   * start of a drag. The photo grid uses dnd-kit, where dragging actually
+   * earns its complexity.
+   */
+  function move(index: number, delta: number) {
+    if (!data) return
+    const target = index + delta
+    if (target < 0 || target >= data.length) return
+
+    // Renumber from 0 so SortOrder always matches row position, rather than
+    // inheriting gaps left by earlier deletes.
+    const next = arrayMove(data, index, target).map((category, i) => ({
+      ...category,
+      sortOrder: i,
+    }))
+
+    queryClient.setQueryData<Category[]>(categoriesKey, next)
+    reorder.mutate(next.map(({ id, sortOrder }) => ({ id, sortOrder })))
+  }
+
   if (isPending) {
     return <span>Loading...</span>
   }
 
   if (isError) {
     return <span>Error: {error.message}</span>
+  }
+
+  function photoCount(categoryId: number) {
+    if (!photosQuery.data) return null
+    return photosQuery.data.filter((photo) => photo.categoryId === categoryId)
+      .length
   }
 
   return (
@@ -87,7 +147,14 @@ function AdminHome() {
 
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Categories</h1>
-        <Button onClick={() => openForm(null)}>Add category</Button>
+        <div className="flex gap-2">
+          <Button render={<Link to="/admin/messages" />} variant="outline">
+            <Mail />
+            Messages
+            {messages.data && messages.data.length > 0 && ` (${messages.data.length})`}
+          </Button>
+          <Button onClick={() => openForm(null)}>Add category</Button>
+        </div>
       </div>
 
       <CategoryFormDialog
@@ -136,46 +203,90 @@ function AdminHome() {
           <TableRow>
             <TableHead>Title</TableHead>
             <TableHead>Slug</TableHead>
-            <TableHead>Sort Order</TableHead>
-            <TableHead>Visibility</TableHead>
-            <TableHead>Edit</TableHead>
             <TableHead>Photos</TableHead>
-            <TableHead>Delete</TableHead>
+            <TableHead>Visibility</TableHead>
+            <TableHead>Order</TableHead>
+            <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.map((category) => (
-            <TableRow key={category.id}>
-              <TableCell>{category.title}</TableCell>
-              <TableCell>{category.slug}</TableCell>
-              <TableCell>{category.sortOrder}</TableCell>
-              <TableCell>{category.isVisible ? 'Visible' : 'Hidden'}</TableCell>
-              <TableCell>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openForm(category)}
-                >
-                  Edit
-                </Button>
-              </TableCell>
-              <TableCell>
-                <Link to={`/admin/categories/${category.id}/photos`} className={buttonVariants({ variant: "secondary" })}>
-                  Photos
-                </Link>
-              </TableCell>
+          {data.map((category, index) => {
+            const count = photoCount(category.id)
 
-              <TableCell>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setPendingDelete(category)}
-                >
-                  Delete
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
+            return (
+              <TableRow key={category.id}>
+                <TableCell>{category.title}</TableCell>
+                <TableCell>{category.slug}</TableCell>
+                <TableCell>
+                  {/* The count doubles as the link, so the row shows at a
+                      glance which categories are still empty -- a published
+                      category with no photos has no hero image to fall back
+                      on. */}
+                  <Button
+                    render={<Link to={`/admin/categories/${category.id}/photos`} />}
+                    variant="link"
+                    size="sm"
+                    className={count === 0 ? 'text-muted-foreground' : undefined}
+                  >
+                    <Images />
+                    {count === null
+                      ? 'Photos'
+                      : count === 0
+                        ? 'No photos'
+                        : `${count} ${count === 1 ? 'photo' : 'photos'}`}
+                  </Button>
+                </TableCell>
+                <TableCell>
+                  {category.isVisible ? 'Visible' : 'Hidden'}
+                  {category.isVisible && count === 0 && (
+                    <span className="ml-1 text-destructive" title="Published with no photos">
+                      !
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={`Move ${category.title} up`}
+                      disabled={index === 0 || reorder.isPending}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ChevronUp />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={`Move ${category.title} down`}
+                      disabled={index === data.length - 1 || reorder.isPending}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ChevronDown />
+                    </Button>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openForm(category)}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setPendingDelete(category)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )
+          })}
         </TableBody>
       </Table>
 

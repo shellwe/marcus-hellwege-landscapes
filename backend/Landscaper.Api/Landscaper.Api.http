@@ -108,6 +108,24 @@ Authorization: Bearer {{login.response.body.$.token}}
 
 ###
 
+# Batch reorder. Send the WHOLE new ordering, not just the rows that moved -
+# one drag/arrow press can shift every row after it. Applied in a single
+# transaction; 400 on an empty array or a duplicate id, 404 if any id is gone,
+# and nothing is saved in those cases. Returns 204.
+PUT {{host}}/api/Categories/reorder
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+[
+  { "id": 11, "sortOrder": 0 },
+  { "id": 4,  "sortOrder": 1 },
+  { "id": 5,  "sortOrder": 2 },
+  { "id": 6,  "sortOrder": 3 },
+  { "id": 7,  "sortOrder": 4 }
+]
+
+###
+
 # Delete. Cascades to every Photo row in the category at the DB level, and the
 # controller deletes those photos' R2 objects first so nothing is orphaned.
 # Returns 204.
@@ -144,7 +162,8 @@ Accept: application/json
 # Point it at a real image before sending.
 #
 # sequenceNumber is assigned server-side (MAX+1 within the category) and is
-# not accepted here. caption is optional.
+# not accepted here. altText and caption are both optional at upload time -
+# the admin grid uploads in bulk with altText empty and fills it in afterwards.
 POST {{host}}/api/Photos
 Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: multipart/form-data; boundary=LandscaperBoundary
@@ -206,6 +225,20 @@ Authorization: Bearer {{login.response.body.$.token}}
   "sortOrder": 0,
   "isFeatured": true
 }
+
+###
+
+# Batch reorder within a category - what a drag in the admin photo grid sends.
+# The client renumbers from 0 so SortOrder always matches grid position.
+PUT {{host}}/api/Photos/reorder
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+[
+  { "id": 7, "sortOrder": 0 },
+  { "id": 5, "sortOrder": 1 },
+  { "id": 6, "sortOrder": 2 }
+]
 
 ###
 

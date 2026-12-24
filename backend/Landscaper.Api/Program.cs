@@ -40,6 +40,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddScoped<TokenService>();
+// Typed client: Turnstile verification is an outbound HTTP call.
+builder.Services.AddHttpClient<TurnstileService>();
 builder.Services.AddScoped<ImageProcessingService>();
 builder.Services.AddScoped<R2StorageService>();
 builder.Services.AddCors(options =>
@@ -58,7 +60,6 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     // Browsable API reference at http://localhost:5164/scalar
-    app.MapScalarApiReference();
     app.MapScalarApiReference();
 }
 
