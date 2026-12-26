@@ -4,6 +4,9 @@ interface SiteImageProps {
   src: string
   alt: string
   className?: string
+  /** Sharper file for wherever `sizes` says the image is drawn large. */
+  srcSet?: string
+  sizes?: string
   /** Hero images load eagerly; grid thumbnails stay lazy for PageSpeed. */
   loading?: 'eager' | 'lazy'
 }
@@ -21,7 +24,14 @@ const MAX_ATTEMPTS = 3
  * After the last attempt it renders a neutral placeholder instead of a broken
  * image icon -- "gives up gracefully" rather than looking broken.
  */
-export function SiteImage({ src, alt, className, loading = 'lazy' }: SiteImageProps) {
+export function SiteImage({
+  src,
+  alt,
+  className,
+  srcSet,
+  sizes,
+  loading = 'lazy',
+}: SiteImageProps) {
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
 
@@ -48,8 +58,13 @@ export function SiteImage({ src, alt, className, loading = 'lazy' }: SiteImagePr
     <img
       // The retry counter in the URL is what makes the browser try again.
       src={attempt === 0 ? src : `${src}?retry=${attempt}`}
+      // Dropped on retry: a srcSet overrides src, so the retry would otherwise
+      // ask for the very file that just failed.
+      srcSet={attempt === 0 ? srcSet : undefined}
+      sizes={sizes}
       alt={alt}
       loading={loading}
+      fetchPriority={loading === 'eager' ? 'high' : undefined}
       className={className}
       onError={() => {
         if (attempt + 1 < MAX_ATTEMPTS) {

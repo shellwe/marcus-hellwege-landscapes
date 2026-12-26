@@ -46,7 +46,7 @@ export function PublicLayout() {
     <div className="public-theme flex min-h-dvh flex-col bg-background text-foreground">
       <SiteHeader categories={categories.data ?? []} />
       <main className="flex-1">
-        <Outlet />
+        <Outlet context={categories.data ?? []} />
       </main>
       <SiteFooter />
     </div>

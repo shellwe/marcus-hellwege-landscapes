@@ -108,8 +108,8 @@ export function Lightbox({ photos, index, onIndexChange, onClose }: LightboxProp
           {/*
             Which file loads is decided by a CSS media query, not by JavaScript
             and not by sniffing the device. <picture> means the browser fetches
-            exactly one of them: the 1800px full image on wide viewports, the
-            800px thumbnail on phones, where the extra detail is invisible and
+            exactly one of them: the 2400px full image on wide viewports, the
+            1000px thumbnail on phones, where the extra detail is invisible and
             would only cost bandwidth.
           */}
           {/* display:contents so the <img> becomes the flex child directly

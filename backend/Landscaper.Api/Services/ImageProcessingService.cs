@@ -9,6 +9,11 @@ public record ProcessedImages(byte[] FullBytes, byte[] ThumbnailBytes);
 
 public class ImageProcessingService
 {
+    // Longest edge in pixels. Sized for retina screens: the full image also
+    // fills the page-wide hero, and the thumbnail fills a grid tile.
+    private const int FullSize = 2400;
+    private const int ThumbnailSize = 1000;
+
     public ProcessedImages ImageResize(Stream stream)
     {
         using Image image = Image.Load(stream);
@@ -25,12 +30,12 @@ public class ImageProcessingService
         image.Metadata.XmpProfile = null;
         image.Metadata.IptcProfile = null;
 
-        if (image.Width > 1800 || image.Height > 1800)
+        if (image.Width > FullSize || image.Height > FullSize)
         {
             image.Mutate(x => x
                 .Resize(new ResizeOptions
                 {
-                    Size = new Size(1800, 1800),
+                    Size = new Size(FullSize, FullSize),
                     Mode = ResizeMode.Max
                 }));
         }
@@ -44,12 +49,12 @@ public class ImageProcessingService
             Method = WebpEncodingMethod.BestQuality,
         });
         
-        if (image.Width > 800 || image.Height > 800)
+        if (image.Width > ThumbnailSize || image.Height > ThumbnailSize)
         {
             image.Mutate(x => x
                 .Resize(new ResizeOptions
                 {
-                    Size = new Size(800, 800),
+                    Size = new Size(ThumbnailSize, ThumbnailSize),
                     Mode = ResizeMode.Max
                 }));
         }

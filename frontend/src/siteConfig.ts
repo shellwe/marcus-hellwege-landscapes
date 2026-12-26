@@ -7,7 +7,10 @@
  */
 export const siteConfig = {
   businessName: 'Marcus Hellwege Landscapes',
-  tagline: 'Patios, walls, walkways and planting built to last.',
+  heroHeadline: 'Outdoor spaces, built to last',
+  tagline: 'Patios, walls, walkways and planting, designed around your property.',
+  /** About section on the home page. Hidden while empty. */
+  aboutText: '',
   phone: '(555) 123-4567',
   /** Digits only, for the tel: link. */
   phoneHref: '+15551234567',

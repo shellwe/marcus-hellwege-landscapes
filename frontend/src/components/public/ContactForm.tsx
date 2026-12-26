@@ -4,11 +4,13 @@ import { useLocation } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { HeroButton } from '@/components/public/HeroButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Turnstile } from '@/components/public/Turnstile'
 import { apiFetch } from '@/api'
+import { siteConfig } from '@/siteConfig'
 
 const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
 
@@ -58,7 +60,7 @@ export function ContactForm() {
 
   if (submit.isSuccess) {
     return (
-      <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 p-6">
+      <div className="flex items-start gap-3 self-start rounded-lg bg-card p-6 text-foreground">
         <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" />
         <div>
           <p className="font-medium">Thanks &mdash; your message is on its way.</p>
@@ -79,8 +81,8 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="contact-name">Name</Label>
           <Input
@@ -88,6 +90,7 @@ export function ContactForm() {
             name="name"
             autoComplete="name"
             required
+            className="h-12.5 border-transparent bg-card px-3.5 text-foreground focus-visible:ring-deep-foreground/70 md:text-base"
             maxLength={200}
             value={name}
             disabled={submit.isPending}
@@ -103,6 +106,7 @@ export function ContactForm() {
             type="email"
             autoComplete="email"
             required
+            className="h-12.5 border-transparent bg-card px-3.5 text-foreground focus-visible:ring-deep-foreground/70 md:text-base"
             maxLength={200}
             value={email}
             disabled={submit.isPending}
@@ -118,6 +122,7 @@ export function ContactForm() {
           name="message"
           required
           maxLength={5000}
+          className="min-h-35 border-transparent bg-card px-3.5 py-3 text-foreground focus-visible:ring-deep-foreground/70 md:text-base"
           rows={5}
           placeholder="Tell us a bit about your property and what you have in mind."
           value={message}
@@ -131,22 +136,22 @@ export function ContactForm() {
       ) : (
         // Visible rather than silent: a missing key would otherwise look like
         // a working form that rejects every submission.
-        <p className="text-sm text-destructive">
+        <p className="rounded-lg bg-card p-3 text-sm text-destructive">
           The contact form is not configured (VITE_TURNSTILE_SITE_KEY is missing).
         </p>
       )}
 
       {submit.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Your message could not be sent. Please try again, or call us using the
-          number above.
+        <p role="alert" className="rounded-lg bg-card p-3 text-sm text-destructive">
+          Your message could not be sent. Please try again, or call us on{' '}
+          {siteConfig.phone}.
         </p>
       )}
 
       <div>
-        <Button
+        <HeroButton
           type="submit"
-          size="lg"
+          className="max-sm:w-full"
           // The captcha must be solved before this enables: the server rejects
           // a submission without a valid token anyway, so letting someone fill
           // the form and fail at the last step would just waste their time.
@@ -160,7 +165,7 @@ export function ContactForm() {
         >
           {submit.isPending && <Loader2 className="animate-spin" />}
           {submit.isPending ? 'Sending...' : 'Send message'}
-        </Button>
+        </HeroButton>
       </div>
     </form>
   )

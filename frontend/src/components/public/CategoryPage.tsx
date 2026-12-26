@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { PageHero } from '@/components/public/PageHero'
 import { PhotoGrid } from '@/components/public/PhotoGrid'
 import { NotFoundPage } from '@/components/public/NotFoundPage'
-import { Button } from '@/components/ui/button'
+import { HeroButton } from '@/components/public/HeroButton'
 import { ApiError, apiFetch } from '@/api'
 import { usePageTitle } from '@/usePageTitle'
 import type { Category, Photo } from '@/types'
@@ -35,7 +35,7 @@ export function CategoryPage() {
 
   if (category.isPending) {
     return (
-      <div className="flex min-h-[clamp(380px,55vw,640px)] items-center justify-center bg-foreground text-background">
+      <div className="flex min-h-[min(56svh,520px)] items-center justify-center bg-deep text-deep-foreground">
         Loading...
       </div>
     )
@@ -52,9 +52,7 @@ export function CategoryPage() {
         title="This page couldn't be loaded"
         paragraph="Something went wrong on our side. Please try again."
         action={
-          <Button size="lg" onClick={() => category.refetch()}>
-            Try again
-          </Button>
+          <HeroButton onClick={() => category.refetch()}>Try again</HeroButton>
         }
       />
     )
@@ -75,7 +73,7 @@ export function CategoryPage() {
         backgroundAlt={heroPhoto?.altText ?? ''}
       />
 
-      <section className="mx-auto max-w-7xl px-6 py-12">
+      <section className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 md:pt-14 lg:px-12">
         {photos.isPending ? (
           <p className="py-12 text-center text-muted-foreground">Loading...</p>
         ) : photos.isError && !photos.data ? (

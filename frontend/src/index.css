@@ -83,6 +83,9 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --color-deep: var(--deep);
+  --color-deep-foreground: var(--deep-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -156,11 +159,11 @@
 .public-theme {
   color-scheme: light;
 
-  --background: oklch(0.935 0.018 88);      /* warm stone, not paper-white */
+  --background: oklch(0.925 0.02 88);       /* warm stone, not paper-white */
   --foreground: oklch(0.24 0.03 150);       /* deep green-charcoal */
-  --card: oklch(0.975 0.01 90);             /* lighter than the page, so cards lift */
+  --card: oklch(0.95 0.015 90);             /* form fields: lighter, still not white */
   --card-foreground: oklch(0.24 0.03 150);
-  --popover: oklch(0.975 0.01 90);
+  --popover: oklch(0.95 0.015 90);
   --popover-foreground: oklch(0.24 0.03 150);
   --primary: oklch(0.42 0.1 152);           /* forest green */
   --primary-foreground: oklch(0.98 0.012 90);
@@ -171,7 +174,74 @@
   --accent: oklch(0.87 0.05 65);            /* weathered clay */
   --accent-foreground: oklch(0.31 0.055 50);
   --destructive: oklch(0.55 0.2 27);
-  --border: oklch(0.855 0.022 95);
-  --input: oklch(0.855 0.022 95);
+  --border: oklch(0.82 0.025 95);
+  --input: oklch(0.82 0.025 95);
   --ring: oklch(0.52 0.1 152);
+  --deep: oklch(0.27 0.045 152);            /* hero backing and footer */
+  --deep-foreground: oklch(0.935 0.02 90);
+}
+
+/* Hero text sits straight on a photo the owner chose, so legibility comes from
+   this gradient. Wide screens only darken the corner the text is in. */
+.hero-scrim {
+  background:
+    linear-gradient(to bottom, rgb(9 22 13 / 0.72), rgb(9 22 13 / 0) 24%),
+    linear-gradient(to top, rgb(9 22 13 / 0.92), rgb(9 22 13 / 0.72) 34%, rgb(9 22 13 / 0) 78%);
+}
+@media (min-width: 1024px) {
+  .hero-scrim {
+    background:
+      linear-gradient(to bottom, rgb(9 22 13 / 0.72), rgb(9 22 13 / 0) 24%),
+      linear-gradient(to top, rgb(9 22 13 / 0.6), rgb(9 22 13 / 0) 45%),
+      linear-gradient(to right, rgb(9 22 13 / 0.8), rgb(9 22 13 / 0.6) 42%, rgb(9 22 13 / 0) 74%);
+  }
+}
+
+/* Photo grid. The first photo leads at double size, and the last row always
+   fills the width, whatever the number of photos.
+
+   The lead takes the space of four tiles, so with three tiles to a row a single
+   leftover is photo 3n+1, and a leftover pair starts there. The dense grid has
+   four to a row, where leftovers start at photo 4n+2 instead. */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+.photo-grid button { aspect-ratio: 4 / 3; }
+.photo-grid > :first-child { grid-column: span 2; }
+@media (max-width: 767px) {
+  .photo-grid > :last-child:nth-child(even) { grid-column: span 2; }
+}
+@media (min-width: 768px) {
+  .photo-grid { grid-template-columns: repeat(6, 1fr); gap: 0.75rem; }
+  .photo-grid > * { grid-column: span 2; }
+  .photo-grid > :first-child { grid-area: span 2 / span 4; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .photo-grid > :nth-last-child(2):nth-child(3n + 1),
+  .photo-grid > :last-child:nth-child(3n + 2) { grid-area: span 1 / span 3; }
+  .photo-grid > :last-child:nth-child(3n + 1) { grid-area: span 1 / span 6; }
+  .photo-grid > :last-child:nth-child(3n + 1):not(:first-child) button { aspect-ratio: 21 / 9; }
+}
+@media (min-width: 1280px) {
+  .photo-grid:not(.photo-grid-dense) > :nth-last-child(2):nth-child(3n + 1),
+  .photo-grid:not(.photo-grid-dense) > :last-child:nth-child(3n + 2) { grid-area: span 1 / span 3; }
+  .photo-grid:not(.photo-grid-dense) > :last-child:nth-child(3n + 1) { grid-area: span 1 / span 6; }
+  .photo-grid:not(.photo-grid-dense) > :last-child:nth-child(3n + 1):not(:first-child) button { aspect-ratio: 21 / 9; }
+
+  /* Only used for 12 photos or more, so the rows beside the lead are full. */
+  .photo-grid-dense { grid-template-columns: repeat(12, 1fr); }
+  .photo-grid-dense > * { grid-column: span 3; }
+  .photo-grid-dense > :first-child { grid-area: span 2 / span 6; }
+  /* One left over: photo 4n+2. */
+  .photo-grid-dense > :last-child:nth-child(4n + 2) { grid-column: span 12; }
+  .photo-grid-dense > :last-child:nth-child(4n + 2) button { aspect-ratio: 21 / 9; }
+  /* Two left over. */
+  .photo-grid-dense > :nth-last-child(2):nth-child(4n + 2),
+  .photo-grid-dense > :last-child:nth-child(4n + 3) { grid-column: span 6; }
+  /* Three left over. */
+  .photo-grid-dense > :nth-last-child(3):nth-child(4n + 2),
+  .photo-grid-dense > :nth-last-child(2):nth-child(4n + 3),
+  .photo-grid-dense > :last-child:nth-child(4n + 4) { grid-column: span 4; }
 }

@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { apiFetch } from '@/api'
 
 /** The full-size target in the server's image pipeline. */
-const FULL_SIZE_TARGET = 1800
+const FULL_SIZE_TARGET = 2400
 
 interface StagedFile {
   file: File
@@ -39,7 +39,7 @@ async function readDimensions(file: File) {
 
 function isTooSmall(staged: StagedFile) {
   if (staged.width === null || staged.height === null) return false
-  // The server resizes within an 1800x1800 box and never upscales, so a source
+  // The server resizes within a 2400x2400 box and never upscales, so a source
   // whose longest edge is under that silently produces a lower-quality "full"
   // image than intended.
   return Math.max(staged.width, staged.height) < FULL_SIZE_TARGET
