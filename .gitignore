@@ -24,3 +24,4 @@ dist/
 .vscode/
 .idea/
 backend/Landscaper.Api/sixlabors.lic
+.DS_Store

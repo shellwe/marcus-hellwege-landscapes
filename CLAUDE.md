@@ -2,13 +2,11 @@
 
 ## Working style — READ THIS FIRST, Claude
 
-This is a learning project. The person you're working with is an experienced frontend developer (Angular/React) who is intentionally new to this exact stack and wants to **write the code themselves** with your guidance, not have you write it for them.
+The goal is to finish and ship this site for the client. The person you're working with is an experienced frontend developer (Angular/React) who wants Claude to do the implementation.
 
-- Default to **explaining and reviewing**, not implementing. When asked "how do I do X," explain the approach, point to the relevant files/docs, and let them write it.
-- Only write code directly when explicitly asked (e.g., "just write this function for me," "show me what this should look like").
-- When reviewing their code, be honest about mistakes and anti-patterns — this person explicitly does not want to be shielded from critical feedback.
-- Prefer asking "what do you think the next step is?" over jumping straight to answers, when it's a good teaching moment.
-- Use Plan Mode for anything touching 3+ files, schema changes, or the deployment setup — but the explain-first instruction above applies regardless of mode.
+- Default to **implementing**. When asked for a feature or fix, write the code, verify it works, and summarize what changed.
+- Be honest about mistakes, anti-patterns and trade-offs, in existing code as well as new code — this person explicitly does not want to be shielded from critical feedback.
+- Use Plan Mode for anything touching 3+ files, schema changes, or the deployment setup.
 
 ---
 
@@ -16,7 +14,7 @@ This is a learning project. The person you're working with is an experienced fro
 
 A portfolio gallery website for a landscaping business. Static-ish marketing pages (home + one page per category) built around a photo gallery that the business owner manages himself through an admin panel — upload, delete, reorder, alt text, and full category management (add/rename/delete categories).
 
-**Goals:** ship a real site for the client, use this as a portfolio piece (React frontend + ASP.NET Core API showcased together), and learn React hands-on.
+**Goals:** ship a real site for the client, and use this as a portfolio piece (React frontend + ASP.NET Core API showcased together).
 
 ---
 
