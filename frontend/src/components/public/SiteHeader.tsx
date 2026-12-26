@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import { scrollToContact } from '@/components/public/HeroButton'
 import { siteConfig } from '@/siteConfig'
 import { phoneLink, useSiteSettings } from '@/useSiteSettings'
@@ -10,35 +11,50 @@ interface SiteHeaderProps {
   categories: Category[]
 }
 
-/**
- * Where the links collapse into the menu. The owner can add categories, so a
- * longer list needs a wider screen to stay on one line; past seven it never
- * fits. Whole class names, because Tailwind only finds literal ones.
- */
-function navClasses(count: number) {
-  if (count <= 4) return { links: 'hidden lg:flex', menu: 'lg:hidden' }
-  if (count <= 7) return { links: 'hidden xl:flex', menu: 'xl:hidden' }
-  return { links: 'hidden', menu: '' }
-}
+/** More than this and wide screens list them under "Our work" instead. */
+const MAX_INLINE_LINKS = 4
+
+const itemClass =
+  'min-h-11 items-center text-[15px] font-medium whitespace-nowrap underline-offset-6 hover:underline'
 
 /**
  * Sits on top of the hero photograph, which runs to the very top of the page.
  * The light text is only legible because every public page has a hero behind it,
- * including the not-found page.
+ * and `.hero-scrim` darkens the strip under this bar whatever the photo.
  */
 export function SiteHeader({ categories }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const nav = navClasses(categories.length)
+  const headerRef = useRef<HTMLElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const { pathname } = useLocation()
   const { settings } = useSiteSettings()
 
+  const showInline = categories.length <= MAX_INLINE_LINKS
+  const isOnCategory = categories.some((category) => pathname === `/${category.slug}`)
+
+  useEffect(() => {
+    if (!menuOpen) return
+
+    function onPointerDown(event: PointerEvent) {
+      if (!headerRef.current?.contains(event.target as Node)) setMenuOpen(false)
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      toggleRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
   return (
-    <header
-      className="absolute inset-x-0 top-0 z-40 text-deep-foreground"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') setMenuOpen(false)
-      }}
-    >
-      <div className="relative mx-auto flex max-w-7xl items-center gap-4 px-5 py-5.5 sm:px-8 lg:gap-7 lg:px-12">
+    <header ref={headerRef} className="absolute inset-x-0 top-0 z-40 text-deep-foreground">
+      <div className="hero-text relative mx-auto flex max-w-7xl items-center gap-4 px-5 py-5.5 sm:px-8 lg:gap-7 lg:px-12">
         <Link
           to="/"
           className="mr-auto max-w-[11em] font-display text-lg leading-tight font-medium sm:max-w-none sm:text-[21px]"
@@ -47,48 +63,67 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
         </Link>
 
         {/* API-driven: adding a category in the admin panel puts it here. */}
-        <nav aria-label="Main" className={`items-center gap-6.5 ${nav.links}`}>
-          {categories.map((category) => (
-            <NavLink
-              key={category.id}
-              to={`/${category.slug}`}
-              className="py-2.5 text-[15px] whitespace-nowrap underline-offset-6 hover:underline aria-[current=page]:underline"
-            >
-              {category.title}
-            </NavLink>
-          ))}
-        </nav>
+        {showInline && categories.length > 0 && (
+          <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
+            {categories.map((category) => (
+              <NavLink
+                key={category.id}
+                to={`/${category.slug}`}
+                className={`inline-flex aria-[current=page]:underline ${itemClass}`}
+              >
+                {category.title}
+              </NavLink>
+            ))}
+          </nav>
+        )}
 
+        {/* Phones only: that's where a tap can start the call. Everywhere else
+            the number is in the footer. */}
         <a
           href={phoneLink(settings.phone)}
           aria-label={`Call ${settings.phone}`}
-          className="inline-flex min-h-11 items-center rounded-lg border border-deep-foreground/50 px-4 text-[15px] font-medium whitespace-nowrap hover:bg-deep-foreground/15"
+          className="inline-flex min-h-11 items-center rounded-lg border border-deep-foreground/50 px-4 text-[15px] font-medium hover:bg-deep-foreground/15 md:hidden"
         >
-          <span className="sm:hidden">Call</span>
-          <span className="hidden sm:inline">{settings.phone}</span>
+          Call
         </a>
+
+        {categories.length > 0 && (
+          <button
+            ref={toggleRef}
+            type="button"
+            className={`inline-flex gap-1.5 ${itemClass} ${showInline ? 'lg:hidden' : ''}`}
+            aria-expanded={menuOpen}
+            aria-controls="site-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span className="lg:hidden">{menuOpen ? 'Close' : 'Menu'}</span>
+            <span className={`max-lg:hidden ${isOnCategory ? 'underline' : ''}`}>Our work</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-4 transition-transform max-lg:hidden motion-reduce:transition-none ${menuOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+        )}
 
         <button
           type="button"
-          className={`min-h-11 px-1 text-[15px] font-medium ${nav.menu}`}
-          aria-expanded={menuOpen}
-          aria-controls="site-menu"
-          onClick={() => setMenuOpen((open) => !open)}
+          className={`hidden lg:inline-flex ${itemClass}`}
+          onClick={scrollToContact}
         >
-          {menuOpen ? 'Close' : 'Menu'}
+          Contact
         </button>
 
         {menuOpen && (
           <nav
             id="site-menu"
-            aria-label="Main"
-            className={`absolute inset-x-5 top-full -mt-2.5 grid divide-y divide-deep-foreground/15 rounded-lg bg-deep px-5 py-2.5 text-lg sm:inset-x-8 ${nav.menu}`}
+            aria-label={showInline ? 'Main' : 'Our work'}
+            className={`absolute inset-x-5 top-full -mt-2.5 max-h-[calc(100svh-7rem)] overflow-y-auto rounded-lg bg-deep px-5 py-2.5 text-lg shadow-lg [text-shadow:none] sm:inset-x-8 lg:right-12 lg:left-auto lg:grid lg:w-[34rem] lg:grid-cols-2 lg:gap-x-8 lg:px-7 lg:py-4 lg:text-base ${showInline ? 'lg:hidden' : ''}`}
           >
             {categories.map((category) => (
               <NavLink
                 key={category.id}
                 to={`/${category.slug}`}
-                className="py-3 underline-offset-6 aria-[current=page]:underline"
+                className="block py-3 underline-offset-6 hover:underline aria-[current=page]:underline max-lg:border-b max-lg:border-deep-foreground/15"
                 // Close on navigate, or the menu stays open over the new page.
                 onClick={() => setMenuOpen(false)}
               >
@@ -97,7 +132,7 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
             ))}
             <button
               type="button"
-              className="py-3 text-left"
+              className="block w-full py-3 text-left lg:hidden"
               onClick={() => {
                 setMenuOpen(false)
                 scrollToContact()

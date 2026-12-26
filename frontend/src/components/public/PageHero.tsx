@@ -43,7 +43,7 @@ export function PageHero({
       <div className="hero-scrim absolute inset-0" />
 
       <div
-        className={`relative mx-auto w-full max-w-7xl px-5 pt-32 sm:px-8 lg:px-12 ${
+        className={`hero-copy hero-text relative mx-auto w-full max-w-7xl px-5 pt-32 sm:px-8 lg:px-12 ${
           isFull ? 'pb-10 md:pb-18' : 'pb-8 md:pb-12'
         }`}
       >

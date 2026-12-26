@@ -11,7 +11,12 @@ interface CategoryCardsProps {
 /** One card per visible category, linking to its page. */
 export function CategoryCards({ categories, photos }: CategoryCardsProps) {
   return (
-    <ul className="grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-[repeat(auto-fit,minmax(250px,1fr))] md:gap-x-5 md:gap-y-8">
+    <ul
+      className={`grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-[repeat(auto-fit,minmax(250px,1fr))] md:gap-x-5 md:gap-y-8 ${
+        // Five to a row, so 9 or 10 make two rows rather than a ragged three.
+        categories.length > 8 ? 'xl:grid-cols-5' : ''
+      }`}
+    >
       {categories.map((category) => {
         const own = photos.filter((photo) => photo.categoryId === category.id)
         // Same rule as the category page's hero: first featured, then any.

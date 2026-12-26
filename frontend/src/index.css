@@ -182,19 +182,36 @@
 }
 
 /* Hero text sits straight on a photo the owner chose, so legibility comes from
-   this gradient. Wide screens only darken the corner the text is in. */
+   this gradient. It is tuned against a pure white photo, the worst case: every
+   piece of text still clears 4.5:1. The top strip is a fixed height because the
+   header is, while hero heights vary. */
 .hero-scrim {
-  background:
-    linear-gradient(to bottom, rgb(9 22 13 / 0.72), rgb(9 22 13 / 0) 24%),
-    linear-gradient(to top, rgb(9 22 13 / 0.92), rgb(9 22 13 / 0.72) 34%, rgb(9 22 13 / 0) 78%);
+  --scrim-top: linear-gradient(to bottom, rgb(9 22 13 / 0.78), rgb(9 22 13 / 0.68) 88px, rgb(9 22 13 / 0) 200px);
+  background: var(--scrim-top);
+}
+/* On narrow screens the text spans the photo, so its own block carries the
+   shade: it grows with the text, and fades out across the 8rem of padding above
+   the headline (pt-32 in PageHero) to leave the rest of the photo clear. */
+@media (max-width: 1023.98px) {
+  .hero-copy {
+    background: linear-gradient(to top, rgb(9 22 13 / 0.88), rgb(9 22 13 / 0.68) calc(100% - 7.5rem), rgb(9 22 13 / 0));
+  }
 }
 @media (min-width: 1024px) {
   .hero-scrim {
+    /* Where the text column ends: the page margin plus its widest line. */
+    --text-end: calc(max(0px, (100vw - 80rem) / 2) + 44rem);
     background:
-      linear-gradient(to bottom, rgb(9 22 13 / 0.72), rgb(9 22 13 / 0) 24%),
+      var(--scrim-top),
       linear-gradient(to top, rgb(9 22 13 / 0.6), rgb(9 22 13 / 0) 45%),
-      linear-gradient(to right, rgb(9 22 13 / 0.8), rgb(9 22 13 / 0.6) 42%, rgb(9 22 13 / 0) 74%);
+      linear-gradient(to right, rgb(9 22 13 / 0.82), rgb(9 22 13 / 0.68) var(--text-end), rgb(9 22 13 / 0) calc(var(--text-end) + 26rem));
   }
+}
+
+/* A soft edge for the letters, for busy photos where the background changes
+   from light to dark within a word. */
+.hero-text {
+  text-shadow: 0 0 1px rgb(9 22 13 / 0.45), 0 1px 10px rgb(9 22 13 / 0.45);
 }
 
 /* Photo grid. The first photo leads at double size, and the last row always

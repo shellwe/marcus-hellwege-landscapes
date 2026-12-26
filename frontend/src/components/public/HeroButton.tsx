@@ -7,7 +7,7 @@ export function HeroButton({ className, ...props }: ComponentProps<typeof Button
   return (
     <Button
       className={cn(
-        'h-13 bg-deep-foreground px-6.5 text-[17px] text-deep hover:bg-card focus-visible:border-deep focus-visible:ring-deep-foreground',
+        'h-13 bg-deep-foreground px-6.5 text-[17px] text-deep [text-shadow:none] hover:bg-card focus-visible:border-deep focus-visible:ring-deep-foreground',
         className,
       )}
       {...props}
