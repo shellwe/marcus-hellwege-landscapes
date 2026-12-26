@@ -10,12 +10,13 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Turnstile } from '@/components/public/Turnstile'
 import { apiFetch } from '@/api'
-import { siteConfig } from '@/siteConfig'
+import { useSiteSettings } from '@/useSiteSettings'
 
 const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
 
 export function ContactForm() {
   const location = useLocation()
+  const { settings } = useSiteSettings()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -144,7 +145,7 @@ export function ContactForm() {
       {submit.isError && (
         <p role="alert" className="rounded-lg bg-card p-3 text-sm text-destructive">
           Your message could not be sent. Please try again, or call us on{' '}
-          {siteConfig.phone}.
+          {settings.phone}.
         </p>
       )}
 

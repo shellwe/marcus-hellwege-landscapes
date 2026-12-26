@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { arrayMove } from '@dnd-kit/sortable'
-import { ChevronDown, ChevronUp, Images, Mail } from 'lucide-react'
+import { ChevronDown, ChevronUp, Images, Mail, Settings2 } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -147,7 +147,11 @@ function AdminHome() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Categories</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button render={<Link to="/admin/site-details" />} nativeButton={false} variant="outline">
+            <Settings2 />
+            Site details
+          </Button>
           <Button render={<Link to="/admin/messages" />} variant="outline">
             <Mail />
             Messages

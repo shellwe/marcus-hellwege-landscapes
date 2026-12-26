@@ -5,6 +5,8 @@ import { SiteHeader } from '@/components/public/SiteHeader'
 import { SiteFooter } from '@/components/public/SiteFooter'
 import { FallbackHome } from '@/components/public/FallbackHome'
 import { apiFetch } from '@/api'
+import { useSiteSettings } from '@/useSiteSettings'
+import { useStorageDown } from '@/useStorageDown'
 import type { Category } from '@/types'
 
 /**
@@ -33,22 +35,29 @@ export function PublicLayout() {
     queryFn: () => apiFetch('/api/categories'),
   })
 
+  const { isReady } = useSiteSettings()
+  const isStorageDown = useStorageDown()
+
   // A failed menu fetch means the API is unreachable, which means every page
-  // below would fail too. Show the self-contained fallback instead of a shell
-  // full of error messages. Only when nothing was ever loaded, though: a failed
-  // background refetch must not tear down a working page, which would discard a
-  // half-typed message in the contact form.
-  if (categories.isError && !categories.data) {
-    return <FallbackHome />
+  // below would fail too. Only when nothing was ever loaded, though: a failed
+  // background refetch must not tear down a working page.
+  const isApiDown = categories.isError && !categories.data
+  const showFallback = isApiDown || isStorageDown
+
+  if (!isReady) {
+    return <div className="public-theme min-h-dvh bg-deep" />
   }
 
+  // The fallback replaces only the page content. The footer keeps its place in
+  // the tree, so a half-typed message survives the switch.
   return (
     <div className="public-theme flex min-h-dvh flex-col bg-background text-foreground">
-      <SiteHeader categories={categories.data ?? []} />
+      <SiteHeader categories={showFallback ? [] : (categories.data ?? [])} />
       <main className="flex-1">
-        <Outlet context={categories.data ?? []} />
+        {showFallback ? <FallbackHome /> : <Outlet context={categories.data ?? []} />}
       </main>
-      <SiteFooter />
+      {/* With only the photos down, messages still go through. */}
+      <SiteFooter canSendMessages={!isApiDown} />
     </div>
   )
 }

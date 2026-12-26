@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { reportImageFailure } from '@/useStorageDown'
 
 interface SiteImageProps {
   src: string
@@ -71,6 +72,7 @@ export function SiteImage({
           setAttempt((n) => n + 1)
         } else {
           setFailed(true)
+          reportImageFailure()
         }
       }}
     />

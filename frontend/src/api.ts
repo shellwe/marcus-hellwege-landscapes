@@ -1,4 +1,5 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL
+/** Empty in production, where Caddy serves the site and the API from one address. */
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
 /** Fired when the server rejects a stored token; AuthContext listens for it. */
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired'

@@ -14,6 +14,7 @@ const AdminLayout = lazy(() =>
 )
 const AdminHome = lazy(() => import('./components/AdminHome'))
 const CategoryPhotos = lazy(() => import('./components/CategoryPhotos'))
+const SiteDetails = lazy(() => import('./components/SiteDetails'))
 const Messages = lazy(() => import('./components/Messages'))
 
 function App() {
@@ -29,6 +30,7 @@ function App() {
           <Route element={<AdminLayout />}>
             <Route path="/admin" element={<AdminHome />} />
             <Route path="/admin/categories/:id/photos" element={<CategoryPhotos />} />
+            <Route path="/admin/site-details" element={<SiteDetails />} />
             <Route path="/admin/messages" element={<Messages />} />
           </Route>
         </Route>

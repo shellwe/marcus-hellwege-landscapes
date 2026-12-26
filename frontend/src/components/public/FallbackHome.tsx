@@ -1,31 +1,61 @@
+import heroUrl from '@/assets/fallback/hero.webp'
 import { PageHero } from '@/components/public/PageHero'
-import { SiteFooter } from '@/components/public/SiteFooter'
-import { SiteHeader } from '@/components/public/SiteHeader'
-import { siteConfig } from '@/siteConfig'
+import { PhotoGrid } from '@/components/public/PhotoGrid'
+import { sectionClass, headingClass } from '@/components/public/styles'
+import { useSiteSettings } from '@/useSiteSettings'
+import type { Photo } from '@/types'
+
+// Every numbered image in the folder, in order. To swap them, just replace the
+// files: "2-garden-path.webp" shows second, described as "garden path".
+const files = import.meta.glob<string>('../../assets/fallback/[0-9]*.webp', {
+  eager: true,
+  import: 'default',
+})
+
+const photos: Photo[] = Object.entries(files)
+  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+  .map(([path, url], index) => ({
+    id: index,
+    categoryId: 0,
+    storageBaseName: '',
+    thumbnailUrl: url,
+    fullUrl: url,
+    altText: path
+      .replace(/^.*\/\d+-/, '')
+      .replace(/\.webp$/, '')
+      .replaceAll('-', ' '),
+    caption: null,
+    sortOrder: index,
+    sequenceNumber: index,
+    isFeatured: true,
+    uploadedAt: '',
+  }))
 
 /**
- * Shown when the categories request fails outright -- API down, DNS trouble,
- * droplet rebooting. Everything here is bundled into the JS/CSS build, so it
- * renders with no network at all beyond the page itself: no live nav, no R2
- * images, no API calls. The point is that a visitor still sees a real business
- * with a phone number rather than an error.
- *
- * It carries `public-theme` itself because it renders *instead of*
- * PublicLayout, not inside it.
+ * Stands in for every public page when the API or the photo storage is down.
+ * The images are part of the site build, so they load from our own server and
+ * are only downloaded when this is shown. No galleries and no category links:
+ * those would all be broken.
  */
 export function FallbackHome() {
+  const { settings } = useSiteSettings()
+
   return (
-    <div className="public-theme flex min-h-dvh flex-col bg-background text-foreground">
-      {/* No categories to link to, so the header is just the name and phone. */}
-      <SiteHeader categories={[]} />
-      <main className="flex-1">
-        <PageHero
-          size="full"
-          title={siteConfig.heroHeadline}
-          paragraph="Our photo gallery is temporarily unavailable. Please call or email us and we'll be glad to talk through your project."
-        />
-      </main>
-      <SiteFooter flush />
-    </div>
+    <>
+      <PageHero
+        size="full"
+        title={settings.heroHeadline}
+        paragraph={settings.heroText}
+        backgroundUrl={heroUrl}
+      />
+      <section className={sectionClass}>
+        <h2 className={`mb-7 md:mb-10 ${headingClass}`}>Recent work</h2>
+        <PhotoGrid photos={photos} />
+        <p className="mt-6 max-w-[60ch] text-muted-foreground">
+          Our full galleries are temporarily unavailable. Get in touch and
+          we&rsquo;ll be glad to talk through your project.
+        </p>
+      </section>
+    </>
   )
 }

@@ -4,17 +4,15 @@ import { CategoryCards } from '@/components/public/CategoryCards'
 import { HeroButton, scrollToContact } from '@/components/public/HeroButton'
 import { PageHero } from '@/components/public/PageHero'
 import { PhotoGrid } from '@/components/public/PhotoGrid'
+import { headingClass, sectionClass } from '@/components/public/styles'
 import { apiFetch } from '@/api'
 import { usePageTitle } from '@/usePageTitle'
-import { siteConfig } from '@/siteConfig'
+import { useSiteSettings } from '@/useSiteSettings'
 import type { Category, Photo } from '@/types'
-
-const sectionClass = 'mx-auto max-w-7xl px-5 pt-16 sm:px-8 md:pt-24 lg:px-12 lg:pt-28'
-const headingClass =
-  'font-display text-[clamp(2rem,4vw,3rem)] leading-[1.08] font-medium tracking-[-0.015em] text-balance'
 
 export function HomePage() {
   usePageTitle()
+  const { settings } = useSiteSettings()
 
   // Fetched once by PublicLayout, for the nav.
   const categories = useOutletContext<Category[]>()
@@ -31,14 +29,18 @@ export function HomePage() {
   // featured is itself the intent to show it.
   const featured = (photos.data ?? []).filter((photo) => photo.isFeatured)
 
+  // The owner's pick, or the first featured photo if they haven't made one.
+  const hero =
+    photos.data?.find((photo) => photo.id === settings.heroPhotoId) ?? featured[0]
+
   return (
     <>
       <PageHero
         size="full"
-        title={siteConfig.heroHeadline}
-        paragraph={siteConfig.tagline}
-        backgroundUrl={featured[0]?.fullUrl ?? null}
-        backgroundAlt={featured[0]?.altText ?? ''}
+        title={settings.heroHeadline}
+        paragraph={settings.heroText}
+        backgroundUrl={hero?.fullUrl ?? null}
+        backgroundAlt={hero?.altText ?? ''}
         action={
           <>
             <HeroButton onClick={scrollToContact}>Get in touch</HeroButton>
@@ -75,11 +77,11 @@ export function HomePage() {
         )}
       </section>
 
-      {siteConfig.aboutText && (
+      {settings.aboutText && (
         <section className={sectionClass}>
           <h2 className={headingClass}>You&rsquo;ll be working with Marcus</h2>
           <p className="mt-5 max-w-[62ch] text-[17px] leading-relaxed whitespace-pre-line">
-            {siteConfig.aboutText}
+            {settings.aboutText}
           </p>
         </section>
       )}

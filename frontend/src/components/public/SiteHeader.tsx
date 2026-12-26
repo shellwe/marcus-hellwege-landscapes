@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { scrollToContact } from '@/components/public/HeroButton'
 import { siteConfig } from '@/siteConfig'
+import { phoneLink, useSiteSettings } from '@/useSiteSettings'
 import type { Category } from '@/types'
 
 interface SiteHeaderProps {
@@ -28,6 +29,7 @@ function navClasses(count: number) {
 export function SiteHeader({ categories }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const nav = navClasses(categories.length)
+  const { settings } = useSiteSettings()
 
   return (
     <header
@@ -58,12 +60,12 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
         </nav>
 
         <a
-          href={`tel:${siteConfig.phoneHref}`}
-          aria-label={`Call ${siteConfig.phone}`}
+          href={phoneLink(settings.phone)}
+          aria-label={`Call ${settings.phone}`}
           className="inline-flex min-h-11 items-center rounded-lg border border-deep-foreground/50 px-4 text-[15px] font-medium whitespace-nowrap hover:bg-deep-foreground/15"
         >
           <span className="sm:hidden">Call</span>
-          <span className="hidden sm:inline">{siteConfig.phone}</span>
+          <span className="hidden sm:inline">{settings.phone}</span>
         </a>
 
         <button

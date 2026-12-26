@@ -1,26 +1,26 @@
-/**
- * Business details that appear on the public site.
- *
- * Kept in one file rather than inline in components so there is a single place
- * to correct them -- these are placeholders and every one of them needs the
- * client's real values before this goes anywhere public.
- */
+import type { SiteSettings } from '@/types'
+
 export const siteConfig = {
   businessName: 'Marcus Hellwege Landscapes',
+} as const
+
+/**
+ * Shown only when the API can't be reached. Day to day the owner edits these in
+ * the admin panel, and the live values come from /api/settings.
+ *
+ * If the phone number changes for good, change it here too: this is the number
+ * visitors see during an outage.
+ */
+export const fallbackSettings: SiteSettings = {
   heroHeadline: 'Outdoor spaces, built to last',
-  tagline: 'Patios, walls, walkways and planting, designed around your property.',
-  /** About section on the home page. Hidden while empty. */
+  heroText: 'Patios, walls, walkways and planting, designed around your property.',
+  heroPhotoId: null,
   aboutText: '',
   phone: '(555) 123-4567',
-  /** Digits only, for the tel: link. */
-  phoneHref: '+15551234567',
-  address: {
-    street: '123 Example Road',
-    city: 'Your Town',
-    state: 'ST',
-    zip: '00000',
-  },
-  /** Shown in the footer and used for the mailto: link. Optional. */
   email: 'info@example.com',
   hours: 'Mon-Fri, 8am-5pm',
-} as const
+  street: '123 Example Road',
+  city: 'Your Town',
+  state: 'ST',
+  zip: '00000',
+}

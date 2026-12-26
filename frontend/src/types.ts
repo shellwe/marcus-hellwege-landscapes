@@ -59,3 +59,19 @@ export interface ContactSubmission {
   /** DateTimeOffset on the server; an ISO 8601 string over the wire. */
   submittedAt: string;
 }
+
+/** Owner-editable text and contact details. Blank fields are left off the site. */
+export interface SiteSettings {
+  heroHeadline: string;
+  heroText: string;
+  /** Null means "use the first featured photo". */
+  heroPhotoId: number | null;
+  aboutText: string;
+  phone: string;
+  email: string;
+  hours: string;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+}
