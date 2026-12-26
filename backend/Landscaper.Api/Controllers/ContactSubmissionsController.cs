@@ -14,11 +14,19 @@ public class ContactSubmissionsController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly TurnstileService _turnstileService;
+    private readonly EmailQueue _emailQueue;
+    private readonly IConfiguration _configuration;
 
-    public ContactSubmissionsController(AppDbContext context, TurnstileService turnstileService)
+    public ContactSubmissionsController(
+        AppDbContext context,
+        TurnstileService turnstileService,
+        EmailQueue emailQueue,
+        IConfiguration configuration)
     {
         _context = context;
         _turnstileService = turnstileService;
+        _emailQueue = emailQueue;
+        _configuration = configuration;
     }
     
     [Authorize]
@@ -84,6 +92,18 @@ public class ContactSubmissionsController : ControllerBase
         };
         _context.ContactSubmissions.Add(contactSubmission);
         await _context.SaveChangesAsync();
+
+        var notify = _configuration["Email:EnquiriesTo"];
+        if (!string.IsNullOrWhiteSpace(notify))
+        {
+            // Reply-To is the visitor, so the owner can answer with one tap.
+            _emailQueue.Enqueue(new EmailMessage(
+                notify,
+                $"New enquiry from {contactSubmission.Name}",
+                $"{contactSubmission.Message}\n\n--\n{contactSubmission.Name}\n{contactSubmission.Email}\n" +
+                $"Sent from the {contactSubmission.SourcePage} page",
+                contactSubmission.Email));
+        }
 
         var contactSubmissionDto = new ContactSubmissionDto(contactSubmission.Id, contactSubmission.Name, contactSubmission.Email, contactSubmission.Message, contactSubmission.SourcePage, contactSubmission.SubmittedAt);
 

@@ -126,6 +126,78 @@ namespace Landscaper.Api.Migrations
                     b.ToTable("Photos");
                 });
 
+            modelBuilder.Entity("Landscaper.Api.Models.SiteSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AboutText")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HeroHeadline")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("HeroPhotoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("HeroText")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Hours")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Street")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Zip")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HeroPhotoId");
+
+                    b.ToTable("SiteSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            AboutText = "",
+                            City = "Your Town",
+                            Email = "info@example.com",
+                            HeroHeadline = "Outdoor spaces, built to last",
+                            HeroText = "Patios, walls, walkways and planting, designed around your property.",
+                            Hours = "Mon-Fri, 8am-5pm",
+                            Phone = "(555) 123-4567",
+                            State = "ST",
+                            Street = "123 Example Road",
+                            Zip = "00000"
+                        });
+                });
+
             modelBuilder.Entity("Landscaper.Api.Models.Photo", b =>
                 {
                     b.HasOne("Landscaper.Api.Models.Category", null)
@@ -133,6 +205,14 @@ namespace Landscaper.Api.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Landscaper.Api.Models.SiteSettings", b =>
+                {
+                    b.HasOne("Landscaper.Api.Models.Photo", null)
+                        .WithMany()
+                        .HasForeignKey("HeroPhotoId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Landscaper.Api.Models.Category", b =>

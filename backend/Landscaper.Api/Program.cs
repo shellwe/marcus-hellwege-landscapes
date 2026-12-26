@@ -44,6 +44,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddScoped<TokenService>();
 // Typed client: Turnstile verification is an outbound HTTP call.
 builder.Services.AddHttpClient<TurnstileService>();
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddHostedService<EmailSender>();
+builder.Services.AddHostedService<StorageHealthService>();
 builder.Services.AddScoped<ImageProcessingService>();
 builder.Services.AddScoped<R2StorageService>();
 builder.Services.AddCors(options =>
@@ -83,6 +87,13 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 
+// Applies any pending migrations on startup, so a deploy is just a new
+// container. Safe because only one instance ever runs.
+using (var scope = app.Services.CreateScope())
+{
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -100,5 +111,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// For the deploy script to confirm the API is up and can reach its database.
+app.MapGet("/api/health", async (AppDbContext db) =>
+    await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503));
 
 app.Run();
