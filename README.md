@@ -15,11 +15,10 @@ A portfolio gallery website for a landscaping business. The public site is a set
 - Admin panel — category add/edit/delete/reorder, photo upload/delete/drag-to-reorder, alt text and captions, featured toggle, contact messages
 - Public site — home, category pages, lightbox, contact form with Turnstile, and a fallback page for when the API is unreachable
 
-**In progress:**
-- Launch preparation: new public design, editable site details, photo fallback, email notifications
-
-**Not yet built:**
-- Deployment (Docker Compose, Caddy, droplet setup)
+- Site details — the owner edits the hero, About text and contact details in the admin panel
+- Outage handling — a bundled-photo home page when the API or photo storage is unreachable
+- Email — new enquiry notifications, and a daily photo storage check that alerts the developer
+- Deployment — Docker Compose with Caddy and automatic HTTPS; see [deploy/README.md](deploy/README.md)
 
 ## Tech stack
 
@@ -31,7 +30,7 @@ A portfolio gallery website for a landscaping business. The public site is a set
 | Image processing | SixLabors.ImageSharp → WebP, two sizes per photo |
 | Image storage | Cloudflare R2 (S3-compatible object storage) |
 | Auth | Single-admin JWT (password-only login, bcrypt-hashed) |
-| Hosting (planned) | DigitalOcean Droplet, Docker Compose, Caddy reverse proxy |
+| Hosting | DigitalOcean Droplet, Docker Compose, Caddy reverse proxy |
 
 ## Repository structure
 

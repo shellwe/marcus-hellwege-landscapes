@@ -60,6 +60,11 @@ Photo
   IsFeatured            -- bool, drives homepage
   UploadedAt
 
+SiteSettings               -- exactly one row (Id = 1), created by the migration
+  HeroHeadline, HeroText, HeroPhotoId (nullable FK, set null on photo delete)
+  AboutText
+  Phone, Email, Hours, Street, City, State, Zip
+
 ContactSubmission
   Id
   Name
@@ -67,7 +72,6 @@ ContactSubmission
   Message
   SourcePage             -- which page the form was submitted from
   SubmittedAt
-  -- no admin UI in phase 1; table exists so nothing is ever lost
 ```
 
 Notes:
@@ -109,14 +113,15 @@ On photo upload:
   - Accessibility: thumbnails are keyboard-tabbable; activating one (Enter/Space) opens the same enlarged view as a click/tap
   - `loading="lazy"` on all grid thumbnails (not the hero/header image, which stays eager) — needed for a good Google PageSpeed score
 - Footer (every page): contact form (with Turnstile) + address + phone
-- Reliability: per-image `onError` retry (couple attempts before giving up gracefully); if the initial categories/photos fetch fails entirely, render a hardcoded fallback home page (locally bundled images, no live menu) + the always-present contact section
+- Reliability: per-image `onError` retry. When an image gives up, `useStorageDown` probes three others; if all fail, R2 is treated as down. If R2 or the API is down, `PublicLayout` swaps every page for `FallbackHome`, which uses photos bundled in `src/assets/fallback/` (alt text comes from the file names) with no nav or galleries. The contact form stays when only R2 is down and is replaced by "please call" when the API is down. `fallbackSettings` in `siteConfig.ts` holds the contact details shown in that case
 
 **Admin panel** (behind login):
 - Category CRUD, drag-to-reorder
 - Photo upload (with alt text field), delete, drag-to-reorder within category, toggle featured
 - Caption editing per photo, alongside alt text — both optional at upload time and editable from the photo grid afterwards. Surface a visible marker on photos with empty alt text; a missing caption is a normal state, a missing alt text is an accessibility and PageSpeed defect
 - Upload form should warn (not block) if the selected file is smaller than the full-size target (2400×2400) before submitting — client-side dimension check on the picked file, since a too-small source gets the upscale-guard skip server-side and ends up lower quality than intended
-- Phase 2: view stored contact submissions
+- View and delete contact submissions
+- Site details page: hero text and photo, About text, contact details. Blank optional fields are left off the public site
 
 ---
 
@@ -142,15 +147,13 @@ On photo upload:
 - The API deliberately has no `UseHttpsRedirection()` — Caddy already terminates HTTPS at the edge and forwards plain HTTP internally, so the API enforcing its own HTTPS redirect behind that would be redundant at best and a redirect-loop risk at worst. This is an intentional decision, not an oversight — don't re-add it without revisiting this note.
 - `.env.example` in the repo with placeholder values, for the public GitHub copy
 - Config resolution: locally, secrets come from `dotnet user-secrets` (Development-only, never deployed); on the droplet, they come from the `.env` file via Docker Compose's `env_file:`, read through ASP.NET Core's built-in environment-variables config provider — no code difference between environments, `configuration["R2:AccountId"]` resolves the same way either way. The only catch: env var names can't contain `:`, so nested keys use a double underscore instead — the `.env` file needs `R2__AccountId`, `R2__AccessKeyId`, `R2__SecretAccessKey`, `R2__BucketName`, `Jwt__SigningKey`, etc. (double underscore, not colon).
-- R2 health: a lightweight background check in the API (e.g. periodic `HeadBucket` call) that emails you via the existing SMTP setup only on failure — no third-party monitoring service needed
+- Email: `EmailQueue` + `EmailSender` (MailKit, Gmail SMTP). New enquiries go to `Email__EnquiriesTo` with Reply-To set to the visitor; sending never blocks or fails the form
+- R2 health: `StorageHealthService` requests real photos at their public address once a day (deliberately not more often). It emails `Alerts__Email` on failure, weekly while it lasts, on recovery, and once a month to prove alerts still work
+- Migrations run automatically when the API starts
+- Setup and update steps are in `deploy/README.md`
 
 ---
 
-## Suggested build order / phases
+## Status
 
-1. **Backend foundation** — EF Core models + migrations, SQLite wired up, basic CRUD endpoints for Category/Photo, JWT auth
-2. **Image pipeline** — upload endpoint, ImageSharp resizing, R2 upload/delete
-3. **Public frontend** — page template, home, category pages, lightbox, footer/contact form (Turnstile wired in), fallback page
-4. **Admin frontend** — login, category management, photo upload/reorder/delete UI (dnd-kit)
-5. **Deployment** — Dockerfiles, Compose, Caddy, droplet setup, backups, R2 health check
-6. **Phase 2 (nice-to-have)** — contact submissions admin view, AVIF support if ImageSharp's current support/license terms work out, monthly SQLite backup cron (`sqlite3 /opt/landscaper/data/app.db ".backup '/opt/landscaper/backups/app-$(date +%F).db'"`, optionally synced to R2)
+Everything above is built. Remaining ideas, none needed for launch: AVIF support, copying backups to R2, social preview image.

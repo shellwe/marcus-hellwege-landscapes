@@ -1,0 +1,41 @@
+# Run through deploy/deploy.sh, which points this at the settings file.
+# Everything that must survive a rebuild lives in LANDSCAPER_HOME, outside git.
+name: landscaper
+
+services:
+  api:
+    build:
+      context: backend/Landscaper.Api
+      secrets: [sixlabors_license]
+    restart: unless-stopped
+    env_file: ${LANDSCAPER_HOME:-/opt/landscaper}/config/.env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Data Source=/data/app.db
+    volumes:
+      - ${LANDSCAPER_HOME:-/opt/landscaper}/data:/data
+    # No ports: only reachable through Caddy.
+
+  web:
+    build:
+      context: frontend
+      args:
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:?set it in config/.env}
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set it in config/.env}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      # Keeps HTTPS certificates between deploys; reissuing them every time
+      # would hit Let's Encrypt's limits.
+      - caddy_data:/data
+      - caddy_config:/config
+
+secrets:
+  sixlabors_license:
+    file: ${LANDSCAPER_HOME:-/opt/landscaper}/config/sixlabors.lic
+
+volumes:
+  caddy_data:
+  caddy_config:
