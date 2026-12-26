@@ -145,7 +145,7 @@ function AdminHome() {
         <ModeToggle />
       </span>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Categories</h1>
         <div className="flex gap-2">
           <Button render={<Link to="/admin/messages" />} variant="outline">
@@ -160,6 +160,7 @@ function AdminHome() {
       <CategoryFormDialog
         key={formNonce}
         category={editing}
+        nextSortOrder={Math.max(-1, ...data.map((category) => category.sortOrder)) + 1}
         open={formOpen}
         onOpenChange={setFormOpen}
       />

@@ -1,5 +1,6 @@
 ﻿using Landscaper.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Landscaper.Api.Controllers;
 
@@ -19,6 +20,7 @@ public class AuthController : ControllerBase
         _tokenService = tokenService;
     }
 
+    [EnableRateLimiting("login")]
     [HttpPost("login")]
     public ActionResult<LoginResponse> Login(LoginRequest request)
     {

@@ -12,13 +12,13 @@ A portfolio gallery website for a landscaping business. The public site is a set
 - Admin auth plumbing — `apiFetch` helper (attaches the bearer token, clears it on a 401) and `AuthContext` (`AuthProvider` + `useAuth`) tracking login state, backed by a JWT in `localStorage`; protected routes and a password-only login page
 - Theming — green/earth palette as shadcn CSS custom properties, all foreground pairings at WCAG AA, plus a light/dark/system toggle (`ThemeContext` + `ModeToggle`, with an inline pre-paint script in `index.html` to avoid a flash on load)
 
+- Admin panel — category add/edit/delete/reorder, photo upload/delete/drag-to-reorder, alt text and captions, featured toggle, contact messages
+- Public site — home, category pages, lightbox, contact form with Turnstile, and a fallback page for when the API is unreachable
+
 **In progress:**
-- Admin category list — table of all categories with delete confirmation and TanStack Query mutations
+- Launch preparation: new public design, editable site details, photo fallback, email notifications
 
 **Not yet built:**
-- Admin category edit (dialog form) and photo management (upload, delete, reorder, featured toggle)
-- Batch reorder endpoints — nothing currently writes `SortOrder` for photos, so drag-to-reorder has no API behind it yet
-- Public-facing React site (home, category pages, lightbox/gallery)
 - Deployment (Docker Compose, Caddy, droplet setup)
 
 ## Tech stack
@@ -47,7 +47,8 @@ backend/
 frontend/
   src/
     contexts/         — AuthContext (admin login state, JWT in localStorage), ThemeContext (light/dark/system)
-    components/       — AdminHome, Login, ProtectedRoute, Category, ModeToggle
+    components/       — AdminHome, CategoryPhotos, Messages, Login and other admin screens
+    components/public/ — public site (layout, hero, photo grid, lightbox, contact form)
     components/ui/     — shadcn/ui components (copied into the repo, not imported from node_modules)
     api.ts             — shared fetch helper (attaches bearer token, clears it on a 401)
     types.ts           — shared TypeScript interfaces mirroring the backend DTOs
@@ -57,7 +58,7 @@ frontend/
 
 **Category** — `Id`, `Title`, `Slug` (unique), `ParagraphText`, `SortOrder`, `IsVisible`. New categories are always created hidden (`IsVisible = false`) — see [Category visibility](#category-visibility). Deleting a category cascades to its photos at the database level, but the API deletes each photo's R2 files first (see "Image pipeline" below) — the DB cascade never runs application code on its own, so it can't clean up external storage by itself.
 
-**Photo** — `Id`, `CategoryId` (FK), `StorageBaseName` (e.g. `patio-004`), `SequenceNumber` (per-category counter), `ThumbnailUrl`, `FullUrl`, `AltText`, `SortOrder`, `IsFeatured`, `UploadedAt`.
+**Photo** — `Id`, `CategoryId` (FK), `StorageBaseName` (e.g. `patio-004-1f9c2ab7`), `SequenceNumber` (per-category counter), `ThumbnailUrl`, `FullUrl`, `AltText`, `SortOrder`, `IsFeatured`, `UploadedAt`.
 
 **ContactSubmission** — `Id`, `Name`, `Email`, `Message`, `SourcePage`, `SubmittedAt`. No admin UI yet; the table exists purely so form submissions are never lost.
 

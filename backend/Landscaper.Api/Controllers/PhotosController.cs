@@ -5,6 +5,7 @@ using Landscaper.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SixLabors.ImageSharp;
 
 namespace Landscaper.Api.Controllers;
 
@@ -27,7 +28,9 @@ public class PhotosController : ControllerBase
     public async Task<ActionResult<IEnumerable<PhotoDto>>> GetAllPhotos()
     {
         var photos = await _context.Photos
-            .OrderBy(p => p.SortOrder)
+            // SortOrder restarts in each category, so ties are normal here;
+            // Id keeps the order stable between requests.
+            .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
             .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.Caption, p.SortOrder, p.SequenceNumber, p.IsFeatured, p.UploadedAt))
             .ToListAsync();
         return Ok(photos);
@@ -37,7 +40,7 @@ public class PhotosController : ControllerBase
     public async Task<ActionResult<IEnumerable<PhotoDto>>> GetAllPhotosByCategory(int categoryId)
     {
         var photos = await _context.Photos
-            .OrderBy(p => p.SortOrder)
+            .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
             .Where(p => p.CategoryId == categoryId)
             .Select(p => new PhotoDto(p.Id, p.CategoryId, p.StorageBaseName, p.ThumbnailUrl, p.FullUrl, p.AltText, p.Caption, p.SortOrder, p.SequenceNumber, p.IsFeatured, p.UploadedAt))
             .ToListAsync();
@@ -80,8 +83,23 @@ public class PhotosController : ControllerBase
             .MaxAsync(p => (int?)p.SequenceNumber) ?? 0;
         var nextSequence = maxSequence + 1;        
 
-        var processed = _imageProcessingService.ImageResize(file.OpenReadStream());
-        var baseName = $"{category.Slug}-{nextSequence:000}";
+        ProcessedImages processed;
+        try
+        {
+            using var stream = file.OpenReadStream();
+            processed = _imageProcessingService.ImageResize(stream);
+        }
+        catch (ImageFormatException)
+        {
+            return BadRequest("That file isn't an image format we can read.");
+        }
+
+        // The random suffix makes the key unique for good. Slug + sequence alone
+        // isn't: renaming a category frees its slug for a new one to reuse, and
+        // deleting the newest photo frees its number, and either would overwrite
+        // or collide with the cached copy of an existing file.
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var baseName = $"{category.Slug}-{nextSequence:000}-{suffix}";
         var fullKey = $"{baseName}-full.webp";
         var thumbKey = $"{baseName}-thumb.webp";
 

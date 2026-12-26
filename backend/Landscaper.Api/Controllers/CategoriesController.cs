@@ -75,6 +75,11 @@ public class CategoriesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<CategoryDto>> CreateCategory(CreateCategoryRequest request)
     {
+        if (await _context.Categories.AnyAsync(c => c.Slug == request.Slug))
+        {
+            return Conflict("Another category already uses that title.");
+        }
+
         var category = new Category
         {
             Title = request.Title,
@@ -141,6 +146,11 @@ public class CategoriesController : ControllerBase
         var categoryToUpdate = await _context.Categories.FindAsync(id);
         if (categoryToUpdate == null)
             return NotFound();
+
+        if (await _context.Categories.AnyAsync(c => c.Id != id && c.Slug == request.Slug))
+        {
+            return Conflict("Another category already uses that title.");
+        }
 
         categoryToUpdate.Title = request.Title;
         categoryToUpdate.Slug = request.Slug;

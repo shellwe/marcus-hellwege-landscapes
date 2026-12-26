@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import { apiFetch } from '../api';
+import { ApiError, SESSION_EXPIRED_EVENT, apiFetch } from '../api';
+
+export type LoginResult = 'ok' | 'wrong-password' | 'too-many-attempts' | 'unavailable';
 
 interface AuthContextType {
   isAuthenticated: boolean;
-  login: (password: string) => Promise<boolean>;
+  login: (password: string) => Promise<LoginResult>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -67,7 +69,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setIsLoading(false);
   }, []);
 
-  const login = async (password: string): Promise<boolean> => {
+  // The server rejecting the token mid-session is the real expiry signal;
+  // clearing this makes ProtectedRoute redirect to /login.
+  useEffect(() => {
+    const onExpired = () => setIsAuthenticated(false);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
+
+  const login = async (password: string): Promise<LoginResult> => {
     try {
       const data = await apiFetch('/api/auth/login', {
         method: 'POST',
@@ -78,13 +88,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (data && data.token) {
         localStorage.setItem('token', data.token);
         setIsAuthenticated(true);
-        return true;
+        return 'ok';
       }
 
-      return false;
+      return 'unavailable';
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return 'wrong-password';
+      if (error instanceof ApiError && error.status === 429) return 'too-many-attempts';
       console.error('Login failed', error);
-      return false;
+      return 'unavailable';
     }
   };
 

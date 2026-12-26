@@ -74,7 +74,13 @@ function CategoryPhotos() {
           isFeatured: photo.isFeatured,
         }),
       }),
-    onSuccess: (_data, photo) => {
+    // Saves run one at a time. Each sends the whole photo, so two overlapping
+    // ones could land out of order and undo each other.
+    scope: { id: 'save-photo' },
+    onMutate: (photo) => {
+      // Patched before the request, so a second edit made while this one is in
+      // flight builds on it instead of on stale values.
+      //
       // Patch the one row rather than invalidating. A refetch here would
       // re-render every card, and if the owner had already tabbed into the
       // next one it would reset the field under them.
@@ -188,7 +194,12 @@ function CategoryPhotos() {
         </p>
       </div>
 
-      <PhotoUploader categoryId={categoryId} nextSortOrder={photos.length} />
+      <PhotoUploader
+        categoryId={categoryId}
+        // Past the highest, not the count: deletes leave gaps, so the count can
+        // land on a number that is already taken.
+        nextSortOrder={Math.max(-1, ...photos.map((photo) => photo.sortOrder)) + 1}
+      />
 
       {photos.length === 0 ? (
         <p className="rounded-lg border p-8 text-center text-muted-foreground">
@@ -212,9 +223,6 @@ function CategoryPhotos() {
                   photo={photo}
                   onSave={savePhoto.mutateAsync}
                   onRequestDelete={setPendingDelete}
-                  isSaving={
-                    savePhoto.isPending && savePhoto.variables?.id === photo.id
-                  }
                 />
               ))}
             </ul>

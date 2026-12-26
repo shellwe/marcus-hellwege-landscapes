@@ -11,7 +11,6 @@ export function PhotoCard({
   photo,
   onSave,
   onRequestDelete,
-  isSaving,
 }: PhotoCardProps) {
   // The text fields are local so typing doesn't re-render the whole grid, and
   // so a refetch landing mid-edit can't yank characters out from under the
@@ -43,8 +42,9 @@ export function PhotoCard({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: photo.id })
 
+  const nextCaption = caption.trim() === '' ? null : caption
+
   function handleBlur() {
-    const nextCaption = caption.trim() === '' ? null : caption
     // Nothing to send if neither field actually changed. Without this, simply
     // tabbing through the grid would fire a PUT per card.
     if (altText === photo.altText && nextCaption === photo.caption) return
@@ -104,8 +104,16 @@ export function PhotoCard({
             aria-label={
               photo.isFeatured ? 'Remove from featured' : 'Mark as featured'
             }
-            disabled={isSaving}
-            onClick={() => commit({ ...photo, isFeatured: !photo.isFeatured })}
+            // Not disabled while saving: clicking here blurs the text field,
+            // which starts a save, and disabling would swallow this click.
+            onClick={() =>
+              commit({
+                ...photo,
+                altText,
+                caption: nextCaption,
+                isFeatured: !photo.isFeatured,
+              })
+            }
           >
             <Star
               className={

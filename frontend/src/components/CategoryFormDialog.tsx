@@ -38,7 +38,7 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, '')
 }
 
-export function CategoryFormDialog({ category, open, onOpenChange }: CategoryFormDialogProps) {
+export function CategoryFormDialog({ category, nextSortOrder, open, onOpenChange }: CategoryFormDialogProps) {
   const isEdit = category !== null
   const queryClient = useQueryClient()
 
@@ -47,7 +47,7 @@ export function CategoryFormDialog({ category, open, onOpenChange }: CategoryFor
   // so there is exactly one source of truth for what the public URL will be.
   const slug = slugify(title)
   const [paragraphText, setParagraphText] = useState(category?.paragraphText ?? '')
-  const [sortOrder, setSortOrder] = useState(category?.sortOrder ?? 0)
+  const [sortOrder, setSortOrder] = useState(category?.sortOrder ?? nextSortOrder)
   const [isVisible, setIsVisible] = useState(category?.isVisible ?? false)
 
   const save = useMutation({

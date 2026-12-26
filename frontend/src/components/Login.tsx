@@ -5,8 +5,14 @@ import { Loader2, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth, type LoginResult } from '@/contexts/AuthContext'
 import { siteConfig } from '@/siteConfig'
+
+const errorMessages: Record<Exclude<LoginResult, 'ok'>, string> = {
+  'wrong-password': 'That password was not accepted. Check it and try again.',
+  'too-many-attempts': 'Too many attempts. Wait five minutes, then try again.',
+  unavailable: 'Could not reach the server. Try again in a moment.',
+}
 
 function Login() {
   const [password, setPassword] = useState('')
@@ -34,15 +40,14 @@ function Login() {
     setIsSubmitting(true)
 
     try {
-      const success = await login(password)
-      if (success) {
+      const result = await login(password)
+      if (result === 'ok') {
         navigate('/admin')
         return
       }
-      // login() resolves false for a wrong password and for a network
-      // failure alike, so the wording can't claim which it was.
-      setError('That password was not accepted. Check it and try again.')
-      setPassword('')
+      setError(errorMessages[result])
+      // Keep what they typed unless the password itself was the problem.
+      if (result === 'wrong-password') setPassword('')
     } finally {
       setIsSubmitting(false)
     }

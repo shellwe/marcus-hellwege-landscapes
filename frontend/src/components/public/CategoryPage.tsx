@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { PageHero } from '@/components/public/PageHero'
 import { PhotoGrid } from '@/components/public/PhotoGrid'
 import { NotFoundPage } from '@/components/public/NotFoundPage'
-import { apiFetch } from '@/api'
+import { Button } from '@/components/ui/button'
+import { ApiError, apiFetch } from '@/api'
+import { usePageTitle } from '@/usePageTitle'
 import type { Category, Photo } from '@/types'
 
 export function CategoryPage() {
@@ -18,8 +20,12 @@ export function CategoryPage() {
     enabled: Boolean(slug),
     // A 404 here means the slug is wrong or the category is hidden. Retrying
     // won't change either, and it delays showing the not-found message.
-    retry: false,
+    // Anything else may be a blip, so it gets the usual few attempts.
+    retry: (count, error) =>
+      !(error instanceof ApiError && error.status === 404) && count < 3,
   })
+
+  usePageTitle(category.data?.title)
 
   const photos = useQuery<Photo[]>({
     queryKey: ['photos', 'category', category.data?.id],
@@ -35,9 +41,23 @@ export function CategoryPage() {
     )
   }
 
-  // A 404 from the slug lookup means a wrong URL or a hidden category.
-  if (category.isError) {
-    return <NotFoundPage />
+  // Keyed on missing data rather than isError, so a failed background refetch
+  // leaves an already loaded page alone.
+  if (!category.data) {
+    if (category.error instanceof ApiError && category.error.status === 404) {
+      return <NotFoundPage />
+    }
+    return (
+      <PageHero
+        title="This page couldn't be loaded"
+        paragraph="Something went wrong on our side. Please try again."
+        action={
+          <Button size="lg" onClick={() => category.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    )
   }
 
   const list = photos.data ?? []
@@ -58,6 +78,10 @@ export function CategoryPage() {
       <section className="mx-auto max-w-7xl px-6 py-12">
         {photos.isPending ? (
           <p className="py-12 text-center text-muted-foreground">Loading...</p>
+        ) : photos.isError && !photos.data ? (
+          <p className="py-12 text-center text-muted-foreground">
+            These photos couldn&rsquo;t be loaded. Please try again shortly.
+          </p>
         ) : (
           <PhotoGrid photos={list} />
         )}

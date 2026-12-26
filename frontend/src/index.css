@@ -3,7 +3,9 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
-@custom-variant dark (&:is(.dark *));
+/* The public site is always light, so dark: classes must not match inside it even
+   when the visitor's OS preference has put .dark on <html>. */
+@custom-variant dark (&:is(.dark *):not(.public-theme *));
 
 /* Landscaping theme: deep garden green primary, soft off-white surfaces,
    earthy chart ramp (leaf / moss / olive / bark / stone). All foreground

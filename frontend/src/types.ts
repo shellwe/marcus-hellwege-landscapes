@@ -9,6 +9,8 @@ export interface Category {
 
 export interface CategoryFormDialogProps {
   category: Category | null
+  /** Where a new category goes in the list: after all the others. */
+  nextSortOrder: number
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -45,8 +47,6 @@ export interface PhotoCardProps {
    */
   onSave: (photo: Photo) => Promise<unknown>
   onRequestDelete: (photo: Photo) => void
-  /** True while this card's own save is in flight. */
-  isSaving: boolean
 }
 
 export interface ContactSubmission {

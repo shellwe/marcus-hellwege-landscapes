@@ -13,10 +13,21 @@ public class ImageProcessingService
     {
         using Image image = Image.Load(stream);
 
+        // Rotate the pixels first, for every size of image: the orientation tag
+        // is about to be removed, so nothing downstream can correct it.
+        image.Mutate(x => x.AutoOrient());
+
+        // Phone photos carry GPS coordinates, and these files are public, so
+        // leaving the metadata in would publish customers' home locations.
+        // Cleared before either encode, so it covers both files. The ICC colour
+        // profile is kept on purpose; without it colours shift.
+        image.Metadata.ExifProfile = null;
+        image.Metadata.XmpProfile = null;
+        image.Metadata.IptcProfile = null;
+
         if (image.Width > 1800 || image.Height > 1800)
         {
             image.Mutate(x => x
-                .AutoOrient()
                 .Resize(new ResizeOptions
                 {
                     Size = new Size(1800, 1800),

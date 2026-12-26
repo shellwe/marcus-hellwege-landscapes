@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { PageHero } from '@/components/public/PageHero'
+import { usePageTitle } from '@/usePageTitle'
 
 /**
  * Uses the same hero as every other page, deliberately: the site header is a
@@ -8,6 +9,8 @@ import { PageHero } from '@/components/public/PageHero'
  * A bare text page here would leave the nav illegible.
  */
 export function NotFoundPage() {
+  usePageTitle('Page not found')
+
   return (
     <PageHero
       title="Page not found"

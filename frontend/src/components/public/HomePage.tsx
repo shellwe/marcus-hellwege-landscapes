@@ -2,10 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { PageHero } from '@/components/public/PageHero'
 import { PhotoGrid } from '@/components/public/PhotoGrid'
 import { apiFetch } from '@/api'
+import { usePageTitle } from '@/usePageTitle'
 import { siteConfig } from '@/siteConfig'
 import type { Photo } from '@/types'
 
 export function HomePage() {
+  usePageTitle()
+
   const photos = useQuery<Photo[]>({
     queryKey: ['photos', 'all'],
     queryFn: () => apiFetch('/api/photos'),
@@ -30,6 +33,10 @@ export function HomePage() {
       <section className="mx-auto max-w-7xl px-6 py-12">
         {photos.isPending ? (
           <p className="py-12 text-center text-muted-foreground">Loading...</p>
+        ) : photos.isError && !photos.data ? (
+          <p className="py-12 text-center text-muted-foreground">
+            Our photos couldn&rsquo;t be loaded. Please try again shortly.
+          </p>
         ) : (
           // Opens the lightbox in place rather than linking through to a
           // category page: a featured photo can belong to a hidden category,
