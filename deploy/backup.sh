@@ -11,5 +11,7 @@ sqlite3 "$HOME_DIR/data/app.db" ".backup '$TARGET'"
 sqlite3 "$TARGET" 'PRAGMA journal_mode=DELETE' >/dev/null
 [ "$(sqlite3 "$TARGET" 'PRAGMA integrity_check')" = ok ] || { echo "Backup $TARGET is damaged" >&2; exit 1; }
 
+rm -f "$TARGET-wal" "$TARGET-shm"
+
 find "$HOME_DIR/backups" -name 'app-*.db' -mtime +30 -delete
 echo "$(date -Is 2>/dev/null || date) saved $TARGET"
