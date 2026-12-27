@@ -1,3 +1,4 @@
+import marcusUrl from '@/assets/marcus.webp'
 import { useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { CategoryCards } from '@/components/public/CategoryCards'
@@ -78,11 +79,25 @@ export function HomePage() {
       </section>
 
       {settings.aboutText && (
-        <section className={sectionClass}>
-          <h2 className={headingClass}>You&rsquo;ll be working with Marcus</h2>
-          <p className="mt-5 max-w-[62ch] text-[17px] leading-relaxed whitespace-pre-line">
-            {settings.aboutText}
-          </p>
+        <section
+          className={`${sectionClass} grid items-center gap-8 md:grid-cols-[5fr_7fr] md:gap-14 lg:gap-20`}
+        >
+          {/* Bundled with the site, so a plain <img>: SiteImage would count a
+              failure here as the photo storage being down. */}
+          <img
+            src={marcusUrl}
+            alt="Marcus Hellwege outside a house, holding an open project folder"
+            width={1000}
+            height={1250}
+            loading="lazy"
+            className="w-full max-w-md rounded-md"
+          />
+          <div>
+            <h2 className={headingClass}>You&rsquo;ll be working with Marcus</h2>
+            <p className="mt-5 max-w-[62ch] text-[17px] leading-relaxed whitespace-pre-line">
+              {settings.aboutText}
+            </p>
+          </div>
         </section>
       )}
     </>

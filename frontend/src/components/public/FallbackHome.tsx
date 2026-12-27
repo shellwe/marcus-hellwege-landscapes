@@ -6,7 +6,8 @@ import { useSiteSettings } from '@/useSiteSettings'
 import type { Photo } from '@/types'
 
 // Every numbered image in the folder, in order. To swap them, just replace the
-// files: "2-garden-path.webp" shows second, described as "garden path".
+// files: "2-artificial-turf-putting-green.webp" shows second, described as
+// "artificial turf putting green".
 const files = import.meta.glob<string>('../../assets/fallback/[0-9]*.webp', {
   eager: true,
   import: 'default',
