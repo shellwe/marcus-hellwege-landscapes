@@ -102,7 +102,7 @@ On photo upload:
 
 **Public site:**
 - Shared page template component: hero (title, paragraph and "Get in touch" button directly on the photo, over a gradient), category-driven nav. `PageHero` has two sizes: `full` for home, `compact` for categories so photos start above the fold
-- Header: up to four categories are listed inline on wide screens; more than that (9-10 are expected) go under an "Our work" menu. The phone number shows only as a "Call" button on phones, and in full in the footer
+- Header: the logo (`src/assets/logo.webp`) sits on a light tab hanging from the top, because its dark green lettering is unreadable on the hero. Up to four categories are listed inline on wide screens; more than that (9-10 are expected) go under an "Our work" menu. The phone number shows only as a "Call" button on phones, and in full in the footer
 - `.hero-scrim` / `.hero-copy` keep hero text at 4.5:1 or better even on a pure white photo; re-measure if changing them
 - Home: hero, category cards, featured photos grid ("Recent work"), About text beside Marcus's portrait (`AboutSection`: the uploaded photo, or the bundled `src/assets/marcus.webp` if there is none or it fails to load; the whole section is hidden while the text is empty)
 - Photo grid (`.photo-grid` in `index.css`): the first photo is double size and the last row always fills the width. Three tiles per row, or four on wide screens from 12 photos up, because galleries are expected to reach 30-40 photos
