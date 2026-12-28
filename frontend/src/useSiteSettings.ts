@@ -25,7 +25,8 @@ export function useSiteSettings() {
 
 /** "(555) 123-4567" -> "tel:+15551234567". Built from what is displayed, so the two can't disagree. */
 export function phoneLink(phone: string) {
-  const digits = phone.replace(/\D/g, '')
+  // An extension can't be dialled as part of the number.
+  const digits = phone.replace(/(x|ext).*$/i, '').replace(/\D/g, '')
   if (digits.length === 10) return `tel:+1${digits}`
   return phone.trim().startsWith('+') || digits.length === 11
     ? `tel:+${digits}`

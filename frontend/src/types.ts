@@ -53,6 +53,8 @@ export interface ContactSubmission {
   id: number;
   name: string;
   email: string;
+  /** Null for messages sent before the form asked for it. */
+  phone: string | null;
   message: string;
   /** The path the enquiry was sent from, e.g. "/retaining-walls". */
   sourcePage: string;

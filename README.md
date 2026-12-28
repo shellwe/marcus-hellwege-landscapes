@@ -59,7 +59,7 @@ frontend/
 
 **Photo** — `Id`, `CategoryId` (FK), `StorageBaseName` (e.g. `patio-004-1f9c2ab7`), `SequenceNumber` (per-category counter), `ThumbnailUrl`, `FullUrl`, `AltText`, `SortOrder`, `IsFeatured`, `UploadedAt`.
 
-**ContactSubmission** — `Id`, `Name`, `Email`, `Message`, `SourcePage`, `SubmittedAt`. No admin UI yet; the table exists purely so form submissions are never lost.
+**ContactSubmission** — `Id`, `Name`, `Email`, `Phone` (null only on older messages), `Message`, `SourcePage`, `SubmittedAt`. Shown in the admin panel under Messages, and kept so an enquiry is never lost if its email fails to send.
 
 ## Image upload pipeline
 

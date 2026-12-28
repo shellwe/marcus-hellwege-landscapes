@@ -1,6 +1,6 @@
 ﻿namespace Landscaper.Api.Dtos;
 
-public record ContactSubmissionDto(int Id, string Name, string Email, string Message, string SourcePage, DateTimeOffset SubmittedAt);
+public record ContactSubmissionDto(int Id, string Name, string Email, string? Phone, string Message, string SourcePage, DateTimeOffset SubmittedAt);
 /// <summary>
 /// SubmittedAt is deliberately absent: the server stamps it, so a client
 /// cannot backdate or forward-date an enquiry. TurnstileToken is the captcha
@@ -10,6 +10,7 @@ public record ContactSubmissionDto(int Id, string Name, string Email, string Mes
 public record CreateContactSubmissionRequest(
     string Name,
     string Email,
+    string Phone,
     string Message,
     string SourcePage,
     string TurnstileToken);

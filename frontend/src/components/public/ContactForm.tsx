@@ -20,6 +20,7 @@ export function ContactForm() {
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
   const [token, setToken] = useState<string | null>(null)
   const [resetSignal, setResetSignal] = useState(0)
@@ -32,6 +33,7 @@ export function ContactForm() {
         body: JSON.stringify({
           name,
           email,
+          phone,
           message,
           // Which page the enquiry came from, so the owner knows what the
           // visitor was looking at when they got in touch.
@@ -42,6 +44,7 @@ export function ContactForm() {
     onSuccess: () => {
       setName('')
       setEmail('')
+      setPhone('')
       setMessage('')
       // Turnstile tokens are single-use: without a reset, a second enquiry in
       // the same visit would be rejected by Cloudflare.
@@ -83,22 +86,22 @@ export function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="contact-name">Name</Label>
-          <Input
-            id="contact-name"
-            name="name"
-            autoComplete="name"
-            required
-            className="h-12.5 border-transparent bg-card px-3.5 text-foreground focus-visible:ring-deep-foreground/70 md:text-base"
-            maxLength={200}
-            value={name}
-            disabled={submit.isPending}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
+      <div className="grid gap-2">
+        <Label htmlFor="contact-name">Name</Label>
+        <Input
+          id="contact-name"
+          name="name"
+          autoComplete="name"
+          required
+          className="h-12.5 border-transparent bg-card px-3.5 text-foreground focus-visible:ring-deep-foreground/70 md:text-base"
+          maxLength={200}
+          value={name}
+          disabled={submit.isPending}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </div>
 
+      <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="contact-email">Email</Label>
           <Input
@@ -112,6 +115,25 @@ export function ContactForm() {
             value={email}
             disabled={submit.isPending}
             onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="contact-phone">Phone</Label>
+          <Input
+            id="contact-phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            required
+            className="h-12.5 border-transparent bg-card px-3.5 text-foreground focus-visible:ring-deep-foreground/70 md:text-base"
+            maxLength={50}
+            // Any format, as long as it has an area code. The server checks too.
+            pattern="(\D*\d){10,}\D*"
+            title="Include the area code, for example (402) 555-0123"
+            value={phone}
+            disabled={submit.isPending}
+            onChange={(e) => setPhone(e.target.value)}
           />
         </div>
       </div>
@@ -161,6 +183,7 @@ export function ContactForm() {
             token === null ||
             name.trim() === '' ||
             email.trim() === '' ||
+            phone.trim() === '' ||
             message.trim() === ''
           }
         >

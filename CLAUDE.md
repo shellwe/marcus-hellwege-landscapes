@@ -34,7 +34,7 @@ A portfolio gallery website for a landscaping business. Static-ish marketing pag
 | Captcha | Cloudflare Turnstile (public contact form only — never on admin) |
 | Hosting | DigitalOcean Droplet ($6/mo, 1GB RAM), Docker Compose |
 | Reverse proxy / HTTPS | Caddy (automatic Let's Encrypt certs, minimal config) |
-| Email | SMTP (Gmail app password to start; SendGrid free tier if deliverability becomes an issue) |
+| Email | Resend over SMTP, port 2587 (DigitalOcean blocks the usual mail ports, so Gmail cannot send from the droplet) |
 
 ---
 
@@ -72,6 +72,7 @@ ContactSubmission
   Id
   Name
   Email
+  Phone                 -- nullable only for messages sent before the form asked for it; required now
   Message
   SourcePage             -- which page the form was submitted from
   SubmittedAt
@@ -105,7 +106,7 @@ On photo upload:
 **Public site:**
 - Shared page template component: hero (title, paragraph and "Get in touch" button directly on the photo, over a gradient), category-driven nav. `PageHero` has two sizes: `full` for home, `compact` for categories so photos start above the fold
 - Header: the logo (`src/assets/logo.webp`) sits on a light tab hanging from the top, because its dark green lettering is unreadable on the hero. Links and buttons have the same solid background, so the photo needs no shading behind the header. Up to four categories are listed inline on wide screens; more than that (9-10 are expected) go under a "Portfolios" button, as they always do on phones. Only portfolios go here, no Contact link: the hero button and the footer cover that. The phone number shows only as a "Call" button on phones, and in full in the footer
-- `.hero-scrim` / `.hero-copy` keep hero text at 4.5:1 or better even on a pure white photo; re-measure if changing them
+- `.hero-copy` shades only the area behind the hero text, leaving the rest of the photo clear, and keeps the text at 4.5:1 or better even on a pure white photo; re-measure if changing it
 - Home: hero, category cards (two columns on phones, one under 360px), featured photos grid ("Recent work"), About text beside Marcus's portrait (`AboutSection`: the uploaded photo, or the bundled `src/assets/marcus.webp` if there is none or it fails to load; the whole section is hidden while the text is empty)
 - Photo grid (`.photo-grid` in `index.css`): the first photo is double size and the last row always fills the width. Three tiles per row, or four on wide screens from 12 photos up, because galleries are expected to reach 30-40 photos
 - Public theme: warm stone background, never pure white; Fraunces for headings, Geist for everything else; deep green hero backing and footer
@@ -117,7 +118,7 @@ On photo upload:
   - Captions (`Photo.Caption`): never rendered on the grid thumbnails, on any viewport — the grid stays purely visual. Shown only with the enlarged image: in the desktop lightbox, and in the small-viewport full-screen view, where it stays visible the whole time the image is open rather than hiding behind a tap. Most photos will have no caption, so the enlarged view must lay out correctly when it is absent — no reserved empty strip, no controls shifting position between a captioned and an uncaptioned photo.
   - Accessibility: thumbnails are keyboard-tabbable; activating one (Enter/Space) opens the same enlarged view as a click/tap
   - `loading="lazy"` on all grid thumbnails (not the hero/header image, which stays eager) — needed for a good Google PageSpeed score
-- Footer (every page): contact form (with Turnstile) + address + phone
+- Footer (every page): contact form (name, email, phone and message, all required, with Turnstile) + address + phone
 - Reliability: per-image `onError` retry. When an image gives up, `useStorageDown` probes three others; if all fail, R2 is treated as down. If R2 or the API is down, `PublicLayout` swaps every page for `FallbackHome`, which uses photos bundled in `src/assets/fallback/` (alt text comes from the file names) with no nav or galleries. About Marcus stays, with the bundled portrait, when only R2 is down. The contact form stays when only R2 is down and is replaced by "please call" when the API is down. `fallbackSettings` in `siteConfig.ts` holds the contact details shown in that case
 
 **Admin panel** (behind login):
@@ -152,7 +153,7 @@ On photo upload:
 - The API deliberately has no `UseHttpsRedirection()` — Caddy already terminates HTTPS at the edge and forwards plain HTTP internally, so the API enforcing its own HTTPS redirect behind that would be redundant at best and a redirect-loop risk at worst. This is an intentional decision, not an oversight — don't re-add it without revisiting this note.
 - `.env.example` in the repo with placeholder values, for the public GitHub copy
 - Config resolution: locally, secrets come from `dotnet user-secrets` (Development-only, never deployed); on the droplet, they come from the `.env` file via Docker Compose's `env_file:`, read through ASP.NET Core's built-in environment-variables config provider — no code difference between environments, `configuration["R2:AccountId"]` resolves the same way either way. The only catch: env var names can't contain `:`, so nested keys use a double underscore instead — the `.env` file needs `R2__AccountId`, `R2__AccessKeyId`, `R2__SecretAccessKey`, `R2__BucketName`, `Jwt__SigningKey`, etc. (double underscore, not colon).
-- Email: `EmailQueue` + `EmailSender` (MailKit, Gmail SMTP). New enquiries go to `Email__EnquiriesTo` with Reply-To set to the visitor; sending never blocks or fails the form
+- Email: `EmailQueue` + `EmailSender` (MailKit, SMTP through Resend; Gmail only receives). New enquiries go to `Email__EnquiriesTo` with Reply-To set to the visitor; sending never blocks or fails the form
 - R2 health: `StorageHealthService` requests real photos at their public address once a day (deliberately not more often). It emails `Alerts__Email` on failure, weekly while it lasts, on recovery, and once a month to prove alerts still work
 - Migrations run automatically when the API starts
 - Setup and update steps are in `deploy/README.md`

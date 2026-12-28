@@ -67,6 +67,9 @@ namespace Landscaper.Api.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Phone")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SourcePage")
                         .IsRequired()
                         .HasColumnType("TEXT");

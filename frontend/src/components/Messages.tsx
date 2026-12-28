@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { apiFetch } from '@/api'
 import type { ContactSubmission } from '@/types'
+import { phoneLink } from '@/useSiteSettings'
 
 const messagesKey = ['contact-submissions']
 
@@ -102,6 +103,7 @@ function Messages() {
             <TableRow>
               <TableHead>Received</TableHead>
               <TableHead>Name</TableHead>
+              <TableHead>Phone</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Page</TableHead>
               <TableHead>Message</TableHead>
@@ -114,8 +116,16 @@ function Messages() {
                 <TableCell>{formatReceived(submission.submittedAt)}</TableCell>
                 <TableCell>{submission.name}</TableCell>
                 <TableCell>
-                  {/* A mailto link so replying is one click, since there is no
-                      outbound email from the app itself yet. */}
+                  {submission.phone && (
+                    <a
+                      href={phoneLink(submission.phone)}
+                      className="whitespace-nowrap text-primary underline underline-offset-4"
+                    >
+                      {submission.phone}
+                    </a>
+                  )}
+                </TableCell>
+                <TableCell>
                   <a
                     href={`mailto:${submission.email}`}
                     className="text-primary underline underline-offset-4"
@@ -178,13 +188,21 @@ function Messages() {
           </p>
 
           {viewing && (
-            <Button
-              render={
-                <a href={`mailto:${viewing.email}?subject=Re: your enquiry`} />
-              }
-            >
-              Reply by email
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {viewing.phone && (
+                <Button render={<a href={phoneLink(viewing.phone)} />}>
+                  Call {viewing.phone}
+                </Button>
+              )}
+              <Button
+                variant={viewing.phone ? 'outline' : 'default'}
+                render={
+                  <a href={`mailto:${viewing.email}?subject=Re: your enquiry`} />
+                }
+              >
+                Reply by email
+              </Button>
+            </div>
           )}
         </DialogContent>
       </Dialog>
@@ -201,8 +219,8 @@ function Messages() {
               Delete the message from {pendingDelete?.name}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the enquiry. It cannot be undone, and it
-              is the only copy &mdash; nothing is emailed out yet.
+              This permanently removes the enquiry from this list and cannot be
+              undone. The email that was sent about it isn&rsquo;t affected.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

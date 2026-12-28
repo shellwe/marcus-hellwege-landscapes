@@ -37,7 +37,7 @@ public class ContactSubmissionsController : ControllerBase
             // Id, not SubmittedAt: SQLite cannot ORDER BY a DateTimeOffset.
             // Ids are monotonic, so descending id is the same newest-first order.
             .OrderByDescending(s => s.Id)
-            .Select(s => new ContactSubmissionDto(s.Id, s.Name, s.Email, s.Message, s.SourcePage, s.SubmittedAt))
+            .Select(s => new ContactSubmissionDto(s.Id, s.Name, s.Email, s.Phone, s.Message, s.SourcePage, s.SubmittedAt))
             .ToListAsync();
         return Ok(contactSubmissions);
     }
@@ -52,7 +52,7 @@ public class ContactSubmissionsController : ControllerBase
         {
             return NotFound();
         }
-        var contactSubmissionDto = new ContactSubmissionDto(contactSubmission.Id, contactSubmission.Name, contactSubmission.Email, contactSubmission.Message, contactSubmission.SourcePage, contactSubmission.SubmittedAt);
+        var contactSubmissionDto = new ContactSubmissionDto(contactSubmission.Id, contactSubmission.Name, contactSubmission.Email, contactSubmission.Phone, contactSubmission.Message, contactSubmission.SourcePage, contactSubmission.SubmittedAt);
         return Ok(contactSubmissionDto);
     }
     
@@ -72,20 +72,28 @@ public class ContactSubmissionsController : ControllerBase
         // endpoint is public and nothing stops a direct POST.
         if (string.IsNullOrWhiteSpace(request.Name) ||
             string.IsNullOrWhiteSpace(request.Email) ||
+            string.IsNullOrWhiteSpace(request.Phone) ||
             string.IsNullOrWhiteSpace(request.Message))
         {
-            return BadRequest("Name, email and message are all required.");
+            return BadRequest("Name, email, phone and message are all required.");
         }
 
-        if (request.Name.Length > 200 || request.Email.Length > 200 || request.Message.Length > 5000)
+        if (request.Name.Length > 200 || request.Email.Length > 200 || request.Phone.Length > 50 || request.Message.Length > 5000)
         {
             return BadRequest("One or more fields are too long.");
+        }
+
+        // Any format is fine, but Marcus has to be able to dial it.
+        if (request.Phone.Count(char.IsAsciiDigit) < 10)
+        {
+            return BadRequest("Please include the area code in your phone number.");
         }
 
         var contactSubmission = new ContactSubmission
         {
             Name = request.Name,
             Email = request.Email,
+            Phone = request.Phone.Trim(),
             Message = request.Message,
             SourcePage = string.IsNullOrWhiteSpace(request.SourcePage) ? "/" : request.SourcePage,
             SubmittedAt = DateTimeOffset.UtcNow
@@ -100,12 +108,12 @@ public class ContactSubmissionsController : ControllerBase
             _emailQueue.Enqueue(new EmailMessage(
                 notify,
                 $"New enquiry from {contactSubmission.Name}",
-                $"{contactSubmission.Message}\n\n--\n{contactSubmission.Name}\n{contactSubmission.Email}\n" +
+                $"Phone: {contactSubmission.Phone}\n\n{contactSubmission.Message}\n\n--\n{contactSubmission.Name}\n{contactSubmission.Email}\n" +
                 $"Sent from the {contactSubmission.SourcePage} page",
                 contactSubmission.Email));
         }
 
-        var contactSubmissionDto = new ContactSubmissionDto(contactSubmission.Id, contactSubmission.Name, contactSubmission.Email, contactSubmission.Message, contactSubmission.SourcePage, contactSubmission.SubmittedAt);
+        var contactSubmissionDto = new ContactSubmissionDto(contactSubmission.Id, contactSubmission.Name, contactSubmission.Email, contactSubmission.Phone, contactSubmission.Message, contactSubmission.SourcePage, contactSubmission.SubmittedAt);
 
         return CreatedAtAction(nameof(GetContactSubmission), new { contactSubmissionDto.Id }, contactSubmissionDto);
     }

@@ -15,7 +15,7 @@ One DigitalOcean droplet runs two containers: `web` (Caddy, which serves the sit
 1. **Domain.** Register it at Cloudflare.
 2. **Photo address.** In Cloudflare, open the R2 bucket → Settings → Custom Domains and add `photos.yourdomain`. Do this first: the address is saved with every photo, so photos uploaded before a change keep the old one. A separate bucket for the live site is safest, so local testing can never delete live photos.
 3. **Turnstile.** Add the domain to the widget's list of hostnames.
-4. **Gmail.** Turn on 2-Step Verification for the sending account, then create an app password at <https://myaccount.google.com/apppasswords>.
+4. **Email.** Create a [Resend](https://resend.com) account, add the domain there and let it create the DNS records in Cloudflare. Once the domain shows as verified, create an API key with **Sending access**. Gmail can't do the sending, because DigitalOcean blocks its mail ports.
 
 ## Create the server
 
