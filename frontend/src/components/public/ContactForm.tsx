@@ -14,6 +14,24 @@ import { useSiteSettings } from '@/useSiteSettings'
 
 const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
 
+const errorClass = 'text-sm font-medium text-[oklch(0.84_0.1_30)]'
+
+/** What's wrong with a field, or null. Reads the rules set on the input itself. */
+function fieldError(field: HTMLInputElement | HTMLTextAreaElement, label: string) {
+  if (field.value.trim() === '') return `Please enter ${label}.`
+  if (field.validity.typeMismatch) return 'Please check this email address.'
+  if (field.validity.patternMismatch) return 'Please include the area code.'
+  return null
+}
+
+const labels = {
+  name: 'your name',
+  email: 'your email address',
+  phone: 'your phone number',
+  message: 'a message',
+}
+type Field = keyof typeof labels
+
 export function ContactForm() {
   const location = useLocation()
   const { settings } = useSiteSettings()
@@ -24,6 +42,8 @@ export function ContactForm() {
   const [message, setMessage] = useState('')
   const [token, setToken] = useState<string | null>(null)
   const [resetSignal, setResetSignal] = useState(0)
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
+  const [captchaMissing, setCaptchaMissing] = useState(false)
 
   const submit = useMutation({
     mutationFn: () =>
@@ -59,7 +79,45 @@ export function ContactForm() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    submit.mutate()
+    // The button stays enabled so that pressing it explains what's missing.
+    if (submit.isPending) return
+
+    const found: typeof errors = {}
+    let first: HTMLElement | null = null
+    for (const field of Object.keys(labels) as Field[]) {
+      const element = document.getElementById(`contact-${field}`) as HTMLInputElement
+      const error = fieldError(element, labels[field])
+      if (error) {
+        found[field] = error
+        first ??= element
+      }
+    }
+    setErrors(found)
+    setCaptchaMissing(first === null && token === null)
+
+    if (first) first.focus()
+    else if (token !== null) submit.mutate()
+  }
+
+  function clearError(field: Field) {
+    if (errors[field]) setErrors({ ...errors, [field]: undefined })
+  }
+
+  function errorProps(field: Field) {
+    return {
+      'aria-invalid': errors[field] ? true : undefined,
+      'aria-describedby': errors[field] ? `contact-${field}-error` : undefined,
+    }
+  }
+
+  function errorMessage(field: Field) {
+    return (
+      errors[field] && (
+        <p id={`contact-${field}-error`} className={errorClass}>
+          {errors[field]}
+        </p>
+      )
+    )
   }
 
   if (submit.isSuccess) {
@@ -85,7 +143,7 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       <div className="grid gap-2">
         <Label htmlFor="contact-name">Name</Label>
         <Input
@@ -97,8 +155,13 @@ export function ContactForm() {
           maxLength={200}
           value={name}
           disabled={submit.isPending}
-          onChange={(e) => setName(e.target.value)}
+          {...errorProps('name')}
+          onChange={(e) => {
+            setName(e.target.value)
+            clearError('name')
+          }}
         />
+        {errorMessage('name')}
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -114,8 +177,13 @@ export function ContactForm() {
             maxLength={200}
             value={email}
             disabled={submit.isPending}
-            onChange={(e) => setEmail(e.target.value)}
+            {...errorProps('email')}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              clearError('email')
+            }}
           />
+          {errorMessage('email')}
         </div>
 
         <div className="grid gap-2">
@@ -133,8 +201,13 @@ export function ContactForm() {
             title="Include the area code, for example (402) 555-0123"
             value={phone}
             disabled={submit.isPending}
-            onChange={(e) => setPhone(e.target.value)}
+            {...errorProps('phone')}
+            onChange={(e) => {
+              setPhone(e.target.value)
+              clearError('phone')
+            }}
           />
+          {errorMessage('phone')}
         </div>
       </div>
 
@@ -150,8 +223,13 @@ export function ContactForm() {
           placeholder="Tell us a bit about your property and what you have in mind."
           value={message}
           disabled={submit.isPending}
-          onChange={(e) => setMessage(e.target.value)}
+          {...errorProps('message')}
+          onChange={(e) => {
+            setMessage(e.target.value)
+            clearError('message')
+          }}
         />
+        {errorMessage('message')}
       </div>
 
       {siteKey ? (
@@ -161,6 +239,14 @@ export function ContactForm() {
         // a working form that rejects every submission.
         <p className="rounded-lg bg-card p-3 text-sm text-destructive">
           The contact form is not configured (VITE_TURNSTILE_SITE_KEY is missing).
+        </p>
+      )}
+
+      {captchaMissing && token === null && siteKey && (
+        <p role="alert" className={errorClass}>
+          Please wait for the &ldquo;verify you are human&rdquo; check above to
+          finish, or tick its box, then press send again. If it doesn&rsquo;t
+          appear, please call us on {settings.phone}.
         </p>
       )}
 
@@ -175,17 +261,7 @@ export function ContactForm() {
         <HeroButton
           type="submit"
           className="max-sm:w-full"
-          // The captcha must be solved before this enables: the server rejects
-          // a submission without a valid token anyway, so letting someone fill
-          // the form and fail at the last step would just waste their time.
-          disabled={
-            submit.isPending ||
-            token === null ||
-            name.trim() === '' ||
-            email.trim() === '' ||
-            phone.trim() === '' ||
-            message.trim() === ''
-          }
+          disabled={submit.isPending}
         >
           {submit.isPending && <Loader2 className="animate-spin" />}
           {submit.isPending ? 'Sending...' : 'Send message'}
