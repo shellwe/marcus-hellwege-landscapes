@@ -70,29 +70,33 @@ public class PhotosController : ControllerBase
         [FromForm] string? caption,
         [FromForm] int sortOrder,
         [FromForm] bool isFeatured,
-        [FromForm] IFormFile file)
+        [FromForm] IFormFile file,
+        CancellationToken ct,
+        [FromForm] bool enhance = false)
     {
         var category = await _context.Categories.FindAsync(categoryId);
         if (category == null)
         {
             return NotFound();
         }
-        
-        var maxSequence = await _context.Photos
-            .Where(p => p.CategoryId == categoryId)
-            .MaxAsync(p => (int?)p.SequenceNumber) ?? 0;
-        var nextSequence = maxSequence + 1;        
 
         ProcessedImages processed;
         try
         {
             using var stream = file.OpenReadStream();
-            processed = _imageProcessingService.ImageResize(stream);
+            processed = await _imageProcessingService.ProcessPhotoAsync(stream, enhance, ct);
         }
         catch (ImageFormatException)
         {
             return BadRequest("That file isn't an image format we can read.");
         }
+
+        // After the processing, which can take a minute: another upload may have
+        // taken a number in the meantime.
+        var maxSequence = await _context.Photos
+            .Where(p => p.CategoryId == categoryId)
+            .MaxAsync(p => (int?)p.SequenceNumber) ?? 0;
+        var nextSequence = maxSequence + 1;
 
         // The random suffix makes the key unique for good. Slug + sequence alone
         // isn't: renaming a category frees its slug for a new one to reuse, and

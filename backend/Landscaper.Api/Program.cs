@@ -49,6 +49,8 @@ builder.Services.AddSingleton<EmailQueue>();
 builder.Services.AddHostedService<EmailSender>();
 builder.Services.AddHostedService<StorageHealthService>();
 builder.Services.AddScoped<ImageProcessingService>();
+// Singleton so that only one photo is ever being enlarged at a time.
+builder.Services.AddSingleton<UpscalingService>();
 builder.Services.AddScoped<R2StorageService>();
 builder.Services.AddCors(options =>
 {

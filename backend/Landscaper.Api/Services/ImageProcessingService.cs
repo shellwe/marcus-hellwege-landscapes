@@ -1,5 +1,6 @@
 ﻿using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Webp;
+using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using Landscaper.Api.Dtos;
 
@@ -16,12 +17,56 @@ public class ImageProcessingService
     private const int PortraitWidth = 1000;
     private const int PortraitHeight = 1250;
 
-    public ProcessedImages ImageResize(Stream stream)
+    // Photos whose longest edge is below this can be enlarged: too small even for
+    // the thumbnail. Raising it is slow, since the time grows with the area and
+    // browsers give up after about five minutes. Keep in step with PhotoUploader.tsx.
+    private const int EnhanceBelow = 1000;
+
+    private readonly UpscalingService _upscaler;
+    private readonly ILogger<ImageProcessingService> _logger;
+
+    public ImageProcessingService(UpscalingService upscaler, ILogger<ImageProcessingService> logger)
     {
-        using Image image = Image.Load(stream);
+        _upscaler = upscaler;
+        _logger = logger;
+    }
 
-        PrepareForPublishing(image);
+    /// <param name="enhance">Enlarge the photo with AI first, if it is small.</param>
+    public async Task<ProcessedImages> ProcessPhotoAsync(Stream stream, bool enhance, CancellationToken ct)
+    {
+        using var original = Image.Load(stream);
+        PrepareForPublishing(original);
 
+        using var enhanced = enhance && Math.Max(original.Width, original.Height) < EnhanceBelow
+            ? await TryEnhanceAsync(original, ct)
+            : null;
+
+        return Encode(enhanced ?? original);
+    }
+
+    /// <summary>Null if it fails: a small photo is better than no photo.</summary>
+    private async Task<Image?> TryEnhanceAsync(Image original, CancellationToken ct)
+    {
+        try
+        {
+            // The model has no transparency, so any goes on white.
+            using var source = original.CloneAs<Rgba32>();
+            source.Mutate(x => x.BackgroundColor(Color.White));
+            using var opaque = source.CloneAs<Rgb24>();
+
+            var enhanced = await _upscaler.UpscaleAsync(opaque, ct);
+            enhanced.Metadata.IccProfile = original.Metadata.IccProfile?.DeepClone();
+            return enhanced;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Enlarging a photo failed; publishing it at its original size.");
+            return null;
+        }
+    }
+
+    private static ProcessedImages Encode(Image image)
+    {
         if (image.Width > FullSize || image.Height > FullSize)
         {
             image.Mutate(x => x
