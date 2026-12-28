@@ -1,4 +1,5 @@
 import heroUrl from '@/assets/fallback/hero.webp'
+import { AboutSection } from '@/components/public/AboutSection'
 import { PageHero } from '@/components/public/PageHero'
 import { PhotoGrid } from '@/components/public/PhotoGrid'
 import { sectionClass, headingClass } from '@/components/public/styles'
@@ -57,6 +58,8 @@ export function FallbackHome() {
           we&rsquo;ll be glad to talk through your project.
         </p>
       </section>
+      {/* No portraitUrl, so it uses the built-in photo. */}
+      <AboutSection text={settings.aboutText} />
     </>
   )
 }

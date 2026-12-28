@@ -8,11 +8,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ModeToggle } from '@/components/ModeToggle'
+import { PortraitEditor } from '@/components/PortraitEditor'
 import { apiFetch } from '@/api'
 import { settingsKey } from '@/useSiteSettings'
 import type { Photo, SiteSettings } from '@/types'
 
-type TextField = Exclude<keyof SiteSettings, 'heroPhotoId'>
+type TextField = Exclude<keyof SiteSettings, 'heroPhotoId' | 'portraitUrl'>
 
 function SiteDetails() {
   // Deliberately not useSiteSettings: that falls back to built-in values, and
@@ -45,7 +46,11 @@ function SiteDetails() {
       </div>
 
       {settings.data ? (
-        <SettingsForm initial={settings.data} photos={photos.data ?? []} />
+        <SettingsForm
+          initial={settings.data}
+          portraitUrl={settings.data.portraitUrl}
+          photos={photos.data ?? []}
+        />
       ) : settings.isError ? (
         <p>Error: {settings.error.message}</p>
       ) : (
@@ -55,7 +60,16 @@ function SiteDetails() {
   )
 }
 
-function SettingsForm({ initial, photos }: { initial: SiteSettings; photos: Photo[] }) {
+function SettingsForm({
+  initial,
+  portraitUrl,
+  photos,
+}: {
+  initial: SiteSettings
+  /** Live, unlike `initial`: the photo is saved separately from this form. */
+  portraitUrl: string | null
+  photos: Photo[]
+}) {
   const queryClient = useQueryClient()
   // Copied once on mount, so a background refetch can't overwrite typing.
   const [form, setForm] = useState(initial)
@@ -68,7 +82,11 @@ function SettingsForm({ initial, photos }: { initial: SiteSettings; photos: Phot
         body: JSON.stringify(form),
       }),
     onSuccess: () => {
-      queryClient.setQueryData(settingsKey, form)
+      // The form's copy of the portrait may be out of date, so keep the current one.
+      queryClient.setQueryData<SiteSettings>(settingsKey, (current) => ({
+        ...form,
+        portraitUrl: current ? current.portraitUrl : form.portraitUrl,
+      }))
       toast.success('Site details saved')
     },
     onError: (err) => toast.error(`Save failed: ${err.message}`),
@@ -141,6 +159,7 @@ function SettingsForm({ initial, photos }: { initial: SiteSettings; photos: Phot
         <Field label="About Marcus" name="aboutText" hint="Shown on the home page. Leave blank to hide the section.">
           <Textarea rows={6} {...field('aboutText', 3000)} />
         </Field>
+        <PortraitEditor portraitUrl={portraitUrl} />
       </Section>
 
       <Section title="Contact details">

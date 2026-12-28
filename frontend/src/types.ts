@@ -67,6 +67,8 @@ export interface SiteSettings {
   /** Null means "use the first featured photo". */
   heroPhotoId: number | null;
   aboutText: string;
+  /** Null means "use the photo built into the site". Changed separately from the rest. */
+  portraitUrl: string | null;
   phone: string;
   email: string;
   hours: string;

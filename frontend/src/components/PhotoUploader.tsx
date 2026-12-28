@@ -5,6 +5,7 @@ import { AlertTriangle, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apiFetch } from '@/api'
+import { readDimensions } from '@/readDimensions'
 
 /** The full-size target in the server's image pipeline. */
 const FULL_SIZE_TARGET = 2400
@@ -19,22 +20,6 @@ interface PhotoUploaderProps {
   categoryId: number
   /** Where the next photo's SortOrder starts, so uploads land at the end. */
   nextSortOrder: number
-}
-
-/**
- * Reads a picked file's pixel dimensions without putting it in the DOM.
- * Returns nulls if the browser can't decode it, in which case we just skip
- * the too-small warning rather than blocking the upload.
- */
-async function readDimensions(file: File) {
-  try {
-    const bitmap = await createImageBitmap(file)
-    const dimensions = { width: bitmap.width, height: bitmap.height }
-    bitmap.close()
-    return dimensions
-  } catch {
-    return { width: null, height: null }
-  }
 }
 
 function isTooSmall(staged: StagedFile) {

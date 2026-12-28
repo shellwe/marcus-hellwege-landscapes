@@ -16,6 +16,7 @@ export const fallbackSettings: SiteSettings = {
   heroText: 'Patios, walls, walkways and planting, designed around your property.',
   heroPhotoId: null,
   aboutText: '',
+  portraitUrl: null,
   phone: '(402) 804-6744',
   email: '',
   hours: '',

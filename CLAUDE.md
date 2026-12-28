@@ -63,6 +63,7 @@ Photo
 SiteSettings               -- exactly one row (Id = 1), created by the migration
   HeroHeadline, HeroText, HeroPhotoId (nullable FK, set null on photo delete)
   AboutText
+  PortraitKey            -- nullable R2 file name; null = the portrait built into the site
   Phone, Email, Hours, Street, City, State, Zip
 
 ContactSubmission
@@ -103,7 +104,7 @@ On photo upload:
 - Shared page template component: hero (title, paragraph and "Get in touch" button directly on the photo, over a gradient), category-driven nav. `PageHero` has two sizes: `full` for home, `compact` for categories so photos start above the fold
 - Header: up to four categories are listed inline on wide screens; more than that (9-10 are expected) go under an "Our work" menu. The phone number shows only as a "Call" button on phones, and in full in the footer
 - `.hero-scrim` / `.hero-copy` keep hero text at 4.5:1 or better even on a pure white photo; re-measure if changing them
-- Home: hero, category cards, featured photos grid ("Recent work"), About text beside Marcus's portrait (`src/assets/marcus.webp`, bundled; the whole section is hidden while the text is empty)
+- Home: hero, category cards, featured photos grid ("Recent work"), About text beside Marcus's portrait (`AboutSection`: the uploaded photo, or the bundled `src/assets/marcus.webp` if there is none or it fails to load; the whole section is hidden while the text is empty)
 - Photo grid (`.photo-grid` in `index.css`): the first photo is double size and the last row always fills the width. Three tiles per row, or four on wide screens from 12 photos up, because galleries are expected to reach 30-40 photos
 - Public theme: warm stone background, never pure white; Fraunces for headings, Geist for everything else; deep green hero backing and footer
 - Category page: thumbnail grid → click/tap opens an enlarged view of that photo
@@ -115,7 +116,7 @@ On photo upload:
   - Accessibility: thumbnails are keyboard-tabbable; activating one (Enter/Space) opens the same enlarged view as a click/tap
   - `loading="lazy"` on all grid thumbnails (not the hero/header image, which stays eager) — needed for a good Google PageSpeed score
 - Footer (every page): contact form (with Turnstile) + address + phone
-- Reliability: per-image `onError` retry. When an image gives up, `useStorageDown` probes three others; if all fail, R2 is treated as down. If R2 or the API is down, `PublicLayout` swaps every page for `FallbackHome`, which uses photos bundled in `src/assets/fallback/` (alt text comes from the file names) with no nav or galleries. The contact form stays when only R2 is down and is replaced by "please call" when the API is down. `fallbackSettings` in `siteConfig.ts` holds the contact details shown in that case
+- Reliability: per-image `onError` retry. When an image gives up, `useStorageDown` probes three others; if all fail, R2 is treated as down. If R2 or the API is down, `PublicLayout` swaps every page for `FallbackHome`, which uses photos bundled in `src/assets/fallback/` (alt text comes from the file names) with no nav or galleries. About Marcus stays, with the bundled portrait, when only R2 is down. The contact form stays when only R2 is down and is replaced by "please call" when the API is down. `fallbackSettings` in `siteConfig.ts` holds the contact details shown in that case
 
 **Admin panel** (behind login):
 - Category CRUD, drag-to-reorder
@@ -123,7 +124,7 @@ On photo upload:
 - Caption editing per photo, alongside alt text — both optional at upload time and editable from the photo grid afterwards. Surface a visible marker on photos with empty alt text; a missing caption is a normal state, a missing alt text is an accessibility and PageSpeed defect
 - Upload form should warn (not block) if the selected file is smaller than the full-size target (2400×2400) before submitting — client-side dimension check on the picked file, since a too-small source gets the upscale-guard skip server-side and ends up lower quality than intended
 - View and delete contact submissions
-- Site details page: hero text and photo, About text, contact details. Blank optional fields are left off the public site
+- Site details page: hero text and photo, About text, contact details, and Marcus's portrait (cropped to 4:5 in the browser, cut by the server, saved separately from the text through `/api/settings/portrait`). Blank optional fields are left off the public site
 
 ---
 

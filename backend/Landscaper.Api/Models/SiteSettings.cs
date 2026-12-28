@@ -16,6 +16,8 @@ public class SiteSettings
     public int? HeroPhotoId { get; set; }
 
     public string AboutText { get; set; } = string.Empty;
+    /// <summary>File name in R2. Null means "use the photo built into the site".</summary>
+    public string? PortraitKey { get; set; }
 
     public required string Phone { get; set; }
     public string Email { get; set; } = string.Empty;
