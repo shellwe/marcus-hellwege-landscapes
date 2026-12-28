@@ -183,13 +183,10 @@
 
 /* Hero text sits straight on a photo the owner chose, so legibility comes from
    this gradient. It is tuned against a pure white photo, the worst case: every
-   piece of text still clears 4.5:1. The top strip is a fixed height because the
-   header is, while hero heights vary. */
-.hero-scrim {
-  --scrim-top: linear-gradient(to bottom, rgb(9 22 13 / 0.78), rgb(9 22 13 / 0.68) 88px, rgb(9 22 13 / 0) 200px);
-  background: var(--scrim-top);
-}
-/* On narrow screens the text spans the photo, so its own block carries the
+   piece of text still clears 4.5:1. The header needs no shade: its links and
+   buttons have their own solid background.
+
+   On narrow screens the text spans the photo, so its own block carries the
    shade: it grows with the text, and fades out across the 8rem of padding above
    the headline (pt-32 in PageHero) to leave the rest of the photo clear. */
 @media (max-width: 1023.98px) {
@@ -202,7 +199,6 @@
     /* Where the text column ends: the page margin plus its widest line. */
     --text-end: calc(max(0px, (100vw - 80rem) / 2) + 44rem);
     background:
-      var(--scrim-top),
       linear-gradient(to top, rgb(9 22 13 / 0.6), rgb(9 22 13 / 0) 45%),
       linear-gradient(to right, rgb(9 22 13 / 0.82), rgb(9 22 13 / 0.68) var(--text-end), rgb(9 22 13 / 0) calc(var(--text-end) + 26rem));
   }
