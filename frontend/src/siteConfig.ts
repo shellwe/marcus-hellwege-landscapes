@@ -1,7 +1,7 @@
 import type { SiteSettings } from '@/types'
 
 export const siteConfig = {
-  businessName: 'Marcus Hellwege Landscapes',
+  businessName: 'Flora Landscaping',
 } as const
 
 /**

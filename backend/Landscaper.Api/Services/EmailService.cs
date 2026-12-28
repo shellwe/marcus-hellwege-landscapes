@@ -76,7 +76,7 @@ public class EmailSender : BackgroundService
         }
 
         var mime = new MimeMessage();
-        mime.From.Add(new MailboxAddress("Marcus Hellwege Landscapes website", from));
+        mime.From.Add(new MailboxAddress("Flora Landscaping website", from));
         mime.To.Add(MailboxAddress.Parse(message.To));
         // Typed by a visitor, so it may not parse. That must not stop the email.
         if (MailboxAddress.TryParse(message.ReplyTo, out var replyTo))

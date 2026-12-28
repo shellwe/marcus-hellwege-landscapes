@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import logoUrl from '@/assets/logo.webp'
-import { scrollToContact } from '@/components/public/HeroButton'
 import { phoneLink, useSiteSettings } from '@/useSiteSettings'
 import type { Category } from '@/types'
 
@@ -71,7 +70,8 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
           />
         </Link>
 
-        {/* API-driven: adding a category in the admin panel puts it here. */}
+        {/* Only portfolios, on purpose: contact is the hero button and the footer.
+            API-driven: adding a category in the admin panel puts it here. */}
         {showInline && categories.length > 0 && (
           <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
             {categories.map((category) => (
@@ -105,7 +105,7 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
             aria-controls="site-menu"
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <span className="lg:hidden">{menuOpen ? 'Close' : 'Menu'}</span>
+            <span className="lg:hidden">{menuOpen ? 'Close' : 'Our work'}</span>
             <span className={`max-lg:hidden ${isOnCategory ? 'underline' : ''}`}>Our work</span>
             <ChevronDown
               aria-hidden="true"
@@ -113,14 +113,6 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
             />
           </button>
         )}
-
-        <button
-          type="button"
-          className={`hidden lg:inline-flex ${itemClass}`}
-          onClick={scrollToContact}
-        >
-          Contact
-        </button>
 
         {menuOpen && (
           <nav
@@ -132,23 +124,13 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
               <NavLink
                 key={category.id}
                 to={`/${category.slug}`}
-                className="block py-3 underline-offset-6 hover:underline aria-[current=page]:underline max-lg:border-b max-lg:border-deep-foreground/15"
+                className="block py-3 underline-offset-6 hover:underline aria-[current=page]:underline max-lg:border-b max-lg:border-deep-foreground/15 max-lg:last:border-b-0"
                 // Close on navigate, or the menu stays open over the new page.
                 onClick={() => setMenuOpen(false)}
               >
                 {category.title}
               </NavLink>
             ))}
-            <button
-              type="button"
-              className="block w-full py-3 text-left lg:hidden"
-              onClick={() => {
-                setMenuOpen(false)
-                scrollToContact()
-              }}
-            >
-              Contact
-            </button>
           </nav>
         )}
       </div>

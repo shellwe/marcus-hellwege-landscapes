@@ -1,4 +1,4 @@
-# Marcus Hellwege Landscapes
+# Flora Landscaping
 
 A portfolio gallery website for a landscaping business. The public site is a set of marketing pages (home + one page per work category — patios, retaining walls, etc.) built around a photo gallery. The business owner manages that gallery himself through an admin panel: uploading and deleting photos, reordering them, editing alt text, and managing categories — no developer involvement needed after launch.
 

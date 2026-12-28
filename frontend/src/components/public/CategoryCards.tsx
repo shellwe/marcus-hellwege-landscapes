@@ -12,7 +12,9 @@ interface CategoryCardsProps {
 export function CategoryCards({ categories, photos }: CategoryCardsProps) {
   return (
     <ul
-      className={`grid grid-cols-2 gap-x-3.5 gap-y-6.5 md:grid-cols-[repeat(auto-fit,minmax(250px,1fr))] md:gap-x-5 md:gap-y-8 ${
+      // One column on the narrowest phones (under 360px), where two would leave
+      // each card too thin; wider photos there keep the page from getting long.
+      className={`grid grid-cols-2 gap-x-3.5 gap-y-6.5 max-[22.5rem]:grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(250px,1fr))] md:gap-x-5 md:gap-y-8 ${
         // Five to a row, so 9 or 10 make two rows rather than a ragged three.
         categories.length > 8 ? 'xl:grid-cols-5' : ''
       }`}
@@ -25,7 +27,7 @@ export function CategoryCards({ categories, photos }: CategoryCardsProps) {
         return (
           <li key={category.id}>
             <Link to={`/${category.slug}`} className="group block">
-              <div className="aspect-4/5 overflow-hidden rounded-md bg-[linear-gradient(155deg,#16301c,#2c5531_50%,#6f8350)]">
+              <div className="aspect-4/5 max-[22.5rem]:aspect-4/3 overflow-hidden rounded-md bg-[linear-gradient(155deg,#16301c,#2c5531_50%,#6f8350)]">
                 {cover && (
                   <SiteImage
                     src={cover.thumbnailUrl}
