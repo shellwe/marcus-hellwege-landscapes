@@ -19,7 +19,7 @@ interface PageHeroProps {
 
 /**
  * Hero shared by every public page: the photograph edge to edge, with the title
- * and text directly on it. Legibility comes from `.hero-scrim` in index.css.
+ * and text directly on it. Legibility comes from `.hero-copy` in index.css.
  *
  * The site header is positioned over this section, hence the top padding.
  */
@@ -40,10 +40,9 @@ export function PageHero({
       }`}
     >
       <HeroBackground src={backgroundUrl} alt={backgroundAlt} />
-      <div className="hero-scrim absolute inset-0" />
 
       <div
-        className={`hero-copy hero-text relative mx-auto w-full max-w-7xl px-5 pt-32 sm:px-8 sm:pt-40 lg:px-12 ${
+        className={`hero-copy hero-text relative z-0 mx-auto w-full max-w-7xl px-5 pt-32 sm:px-8 sm:pt-40 lg:px-12 ${
           isFull ? 'pb-10 md:pb-18' : 'pb-8 md:pb-12'
         }`}
       >
